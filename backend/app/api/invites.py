@@ -43,6 +43,34 @@ def get_plex_config_from_settings(instance_id: Optional[str] = None):
     return load_plex_config()
 
 
+def get_default_instance_id() -> Optional[str]:
+    """Instance that legacy records (plex_instance_id = NULL) belong to."""
+    from app.api.plex import get_sync_instance_id
+    from app.config import settings
+
+    instances = settings.PLEX_INSTANCES or []
+    sync_id = get_sync_instance_id()
+    if sync_id and any(i.get("id") == sync_id for i in instances):
+        return sync_id
+    return instances[0].get("id") if instances else None
+
+
+def instance_filter_clause(model, instance_id: str):
+    """SQL clause matching records of an instance; legacy NULL rows map to the default instance."""
+    clause = model.plex_instance_id == instance_id
+    if instance_id == get_default_instance_id():
+        clause = clause | model.plex_instance_id.is_(None)
+    return clause
+
+
+def resolve_server_name(plex_instance_id: Optional[str]) -> str:
+    """Server name of the invite's own instance (default instance for legacy invites)."""
+    config = get_plex_config_from_settings(
+        str(plex_instance_id) if plex_instance_id else None
+    )
+    return config["server_name"] if config else "Plex Server"
+
+
 def generate_invite_code(length: int = 8) -> str:
     """Generate a random invite code"""
     chars = string.ascii_uppercase + string.digits
@@ -336,10 +364,7 @@ async def list_invites(
 
             # Filter by instance if specified
             if instance_id:
-                query = query.filter(
-                    (InviteDB.plex_instance_id == instance_id)
-                    | (InviteDB.plex_instance_id.is_(None))
-                )
+                query = query.filter(instance_filter_clause(InviteDB, instance_id))
 
             invites = query.order_by(InviteDB.created_at.desc()).all()
 
@@ -389,7 +414,11 @@ async def list_invites(
                                     continue
 
             return [
-                db_invite_to_pydantic(inv, include_users=True, plex_server=plex_server)
+                db_invite_to_pydantic(
+                    inv,
+                    include_users=True,
+                    plex_server=resolve_server_name(inv.plex_instance_id),
+                )
                 for inv in invites
             ]
 
@@ -469,10 +498,7 @@ async def get_invite_stats(
 
             def _instance_filter(query, model):
                 if instance_id:
-                    return query.filter(
-                        (model.plex_instance_id == instance_id)
-                        | (model.plex_instance_id.is_(None))
-                    )
+                    return query.filter(instance_filter_clause(model, instance_id))
                 return query
 
             total_invites = _instance_filter(session.query(InviteDB), InviteDB).count()
