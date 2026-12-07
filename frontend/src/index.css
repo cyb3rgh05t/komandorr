@@ -1336,7 +1336,7 @@ table tbody tr:hover > td {
 /* Centered content column */
 .glass-content {
   width: 100%;
-  max-width: 1760px;
+  max-width: 2200px;
   margin-inline: auto;
 }
 

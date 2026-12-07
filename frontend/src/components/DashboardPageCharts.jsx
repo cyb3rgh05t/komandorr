@@ -196,13 +196,21 @@ function pickNumberFromPaths(source, paths, fallback = 0) {
   return fallback;
 }
 
+// Ring stroke scales with the ring size (~7%, like the Traffic Overview rings)
+// so every donut looks thin and consistent; callers may only make it thinner.
+function ringThickness(size, requested) {
+  const scaled = Math.max(3, Math.round(size * 0.07));
+  return Math.min(Number(requested) || scaled, scaled);
+}
+
 function DonutChart({
   size = 130,
-  thickness = 16,
+  thickness: thicknessProp = 16,
   segments,
   centerLabel,
   centerSub,
 }) {
+  const thickness = ringThickness(size, thicknessProp);
   // segments: [{ value, color }]
   const total = segments.reduce((acc, s) => acc + (s.value || 0), 0);
   const radius = (size - thickness) / 2;
@@ -442,9 +450,10 @@ function MiniRing({
   percent,
   color = "#22d3ee",
   size = 62,
-  thickness = 8,
+  thickness: thicknessProp = 8,
   centerLabel,
 }) {
+  const thickness = ringThickness(size, thicknessProp);
   const radius = (size - thickness) / 2;
   const c = 2 * Math.PI * radius;
   const pct = Math.max(0, Math.min(100, Number(percent) || 0));
@@ -507,7 +516,13 @@ function MiniRing({
   );
 }
 
-function MiniMulti({ segments, size = 62, thickness = 8, centerLabel }) {
+function MiniMulti({
+  segments,
+  size = 62,
+  thickness: thicknessProp = 8,
+  centerLabel,
+}) {
+  const thickness = ringThickness(size, thicknessProp);
   const radius = (size - thickness) / 2;
   const c = 2 * Math.PI * radius;
   const total = segments.reduce((a, s) => a + (Number(s.value) || 0), 0);
