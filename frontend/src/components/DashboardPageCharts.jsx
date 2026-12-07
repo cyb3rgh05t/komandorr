@@ -1974,7 +1974,7 @@ function DownloadsCard() {
       {visibleRows.length === 0 ? (
         <EmptyHint text={t("dashboard.charts.noData", "No data available")} />
       ) : (
-        <div className="grid grid-cols-2 gap-x-2 gap-y-3 w-full justify-items-center">
+        <div className="grid grid-cols-3 gap-x-2 gap-y-3 w-full justify-items-center">
           {visibleRows.map((r) => {
             const idle = Math.max(0, r.total - r.active - r.queued - r.stuck);
             return (
