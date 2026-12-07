@@ -290,19 +290,19 @@ function ChartCard({
 }) {
   return (
     <div
-      className={`group ops-panel bg-theme-card border border-theme rounded-xl p-3 flex flex-col gap-2 h-full transition-all ${
-        onClick
-          ? "cursor-pointer hover:border-theme-primary/60"
-          : ""
+      className={`group glass-panel bg-theme-card border border-theme rounded-2xl p-4 flex flex-col gap-3 h-full transition-all ${
+        onClick ? "cursor-pointer hover:border-theme-primary/50" : ""
       }`}
       onClick={onClick}
     >
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           {Icon && (
-            <Icon className={`w-4 h-4 ${iconColor} shrink-0`} />
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg shrink-0 bg-theme-primary/10">
+              <Icon className={`w-4 h-4 ${iconColor}`} />
+            </span>
           )}
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-theme-text truncate">
+          <h3 className="text-sm font-semibold text-theme-text truncate">
             {title}
           </h3>
         </div>
@@ -310,13 +310,12 @@ function ChartCard({
           <ChevronRight className="w-4 h-4 text-theme-text-muted group-hover:text-theme-primary transition-colors shrink-0" />
         )}
       </div>
-      <div className="ops-divider -mt-1" />
       {tabs}
       <div className="flex-1 min-h-[110px] flex flex-col items-center justify-start gap-2.5 pt-1.5">
         {children}
       </div>
       {footer && (
-        <div className="ops-num text-[10.5px] text-theme-text-muted text-center border-t border-theme pt-1.5">
+        <div className="glass-num text-[11px] text-theme-text-muted text-center border-t border-theme pt-2">
           {footer}
         </div>
       )}
@@ -1617,6 +1616,13 @@ function StorageCard() {
   const servicesWithStorage = (services || []).filter(
     (svc) => (svc?.storage?.storage_paths || []).length > 0,
   ).length;
+  const MAX_POOL_ROWS = 6;
+  const hiddenPools = Math.max(0, pools.length - MAX_POOL_ROWS);
+  const healthSegments = [
+    { key: "healthy", value: healthy, color: "#22c55e" },
+    { key: "warning", value: warning, color: "#f59e0b" },
+    { key: "critical", value: critical, color: "#ef4444" },
+  ];
 
   if (services !== undefined && pools.length === 0) return null;
 
@@ -1625,127 +1631,137 @@ function StorageCard() {
       icon={Database}
       title={t("dashboard.charts.storage", "Storage")}
       onClick={() => navigate("/storage")}
-      footer={`${totalPaths} ${t("dashboard.charts.paths", "path(s)")} • ${avgUsage.toFixed(0)}% ${t("dashboard.charts.avg", "avg")}`}
+      footer={`${totalPaths} ${t("dashboard.charts.paths", "path(s)")} • ${servicesWithStorage} ${t("dashboard.charts.services", "Services")} • ${avgUsage.toFixed(0)}% ${t("dashboard.charts.avg", "avg")}`}
     >
       {topPools.length === 0 ? (
         <EmptyHint text={t("dashboard.charts.noData", "No data available")} />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
-          {topPools.map((p) => {
-            const isCrit = p.free < STORAGE_CRITICAL_FREE_GB;
-            const isWarn =
-              p.free >= STORAGE_CRITICAL_FREE_GB &&
-              p.free <= STORAGE_WARNING_FREE_GB;
-            const ringCol = isCrit ? "#ef4444" : isWarn ? "#f59e0b" : "#22d3ee";
-            const freeCol = isCrit
-              ? "text-red-400"
-              : isWarn
-                ? "text-yellow-400"
-                : "text-emerald-400";
-            const barCol = isCrit
-              ? "bg-red-500"
-              : isWarn
-                ? "bg-yellow-500"
-                : "bg-emerald-500";
-            const statusBg = isCrit
-              ? "bg-red-500/10 ring-red-500/30"
-              : isWarn
-                ? "bg-yellow-500/10 ring-yellow-500/30"
-                : "bg-theme-hover ring-theme-border";
-            return (
-              <div
-                key={p.fullLabel}
-                className={`group relative flex flex-col gap-2 ${statusBg} ring-1 rounded-xl p-3 min-w-0 transition-all hover:ring-theme-primary/60 hover:shadow-lg cursor-default`}
-                title={p.fullLabel}
-              >
-                {/* Top row: ring + name */}
-                <div className="flex items-center gap-3 min-w-0">
-                  <MiniRing
-                    percent={p.pct}
-                    color={ringCol}
-                    size={46}
-                    thickness={7}
-                    centerLabel={`${p.pct.toFixed(0)}%`}
-                  />
-                  <div className="flex flex-col min-w-0 flex-1">
-                    <span className="text-[10px] uppercase tracking-wide text-theme-text-muted truncate">
-                      {p.serviceName}
-                    </span>
-                    <span className="text-xs font-semibold text-theme-text truncate">
-                      {p.pathLeaf}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Free space - prominent */}
-                <div className="flex items-baseline gap-1 min-w-0">
-                  <span className={`text-base font-bold ${freeCol} truncate`}>
-                    {formatGB(p.free)}
-                  </span>
-                  <span className="text-[10px] text-theme-text-muted uppercase tracking-wide">
-                    {t("dashboard.charts.free", "free")}
-                  </span>
-                </div>
-
-                {/* Progress bar + total */}
-                <div className="flex flex-col gap-1">
-                  <div className="h-1.5 w-full bg-theme-bg/60 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full ${barCol} transition-all rounded-full`}
-                      style={{ width: `${Math.min(100, p.pct)}%` }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] text-theme-text-muted">
-                    <span>
-                      {formatGB(p.total - p.free)}{" "}
-                      {t("dashboard.charts.used", "used")}
-                    </span>
-                    <span>
-                      {formatGB(p.total)} {t("dashboard.charts.total", "total")}
-                    </span>
-                  </div>
-                </div>
+        <div className="flex flex-col gap-3 w-full">
+          {/* Summary: average usage ring + health distribution */}
+          <div className="flex items-center gap-4 rounded-xl bg-theme-hover/40 border border-theme px-3 py-3">
+            <MiniRing
+              percent={avgUsage}
+              color={storageStatusColor}
+              size={72}
+              thickness={9}
+              centerLabel={`${avgUsage.toFixed(0)}%`}
+            />
+            <div className="flex-1 min-w-0 flex flex-col gap-2">
+              <div>
+                <p className="glass-label">
+                  {t("dashboard.charts.avgUsage", "Average usage")}
+                </p>
+                <p className="text-xs text-theme-text-muted">
+                  {totalPaths} {t("dashboard.charts.paths", "path(s)")}
+                </p>
               </div>
-            );
-          })}
+              <div className="flex h-2 w-full rounded-full overflow-hidden bg-theme-bg/60">
+                {healthSegments.map(
+                  (seg) =>
+                    seg.value > 0 && (
+                      <div
+                        key={seg.key}
+                        className="h-full"
+                        style={{
+                          width: `${(seg.value / totalPaths) * 100}%`,
+                          backgroundColor: seg.color,
+                        }}
+                      />
+                    ),
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
+                {[
+                  [t("dashboard.charts.healthy", "Healthy"), healthy, "#22c55e"],
+                  [t("dashboard.charts.warning", "Warning"), warning, "#f59e0b"],
+                  [t("dashboard.charts.critical", "Critical"), critical, "#ef4444"],
+                ].map(([label, count, color]) => (
+                  <span
+                    key={label}
+                    className="inline-flex items-center gap-1.5 text-theme-text-muted"
+                  >
+                    <span
+                      className="inline-block w-2 h-2 rounded-full"
+                      style={{ backgroundColor: color }}
+                    />
+                    {label}
+                    <span className="text-theme-text font-semibold glass-num">
+                      {count}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Fullest pools */}
+          <div className="flex flex-col gap-2">
+            {topPools.slice(0, MAX_POOL_ROWS).map((p) => {
+              const isCrit = p.free < STORAGE_CRITICAL_FREE_GB;
+              const isWarn =
+                p.free >= STORAGE_CRITICAL_FREE_GB &&
+                p.free <= STORAGE_WARNING_FREE_GB;
+              const freeCol = isCrit
+                ? "text-red-400"
+                : isWarn
+                  ? "text-yellow-400"
+                  : "text-emerald-400";
+              const barCol = isCrit
+                ? "bg-red-500"
+                : isWarn
+                  ? "bg-yellow-500"
+                  : "bg-emerald-500";
+              return (
+                <div
+                  key={p.fullLabel}
+                  className="rounded-xl bg-theme-hover/40 border border-theme px-3 py-2 min-w-0 transition-colors hover:border-theme-primary/40"
+                  title={p.fullLabel}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-theme-text truncate">
+                        {p.pathLeaf}
+                      </p>
+                      <p className="text-[11px] text-theme-text-muted truncate">
+                        {p.serviceName}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p
+                        className={`text-sm font-semibold glass-num leading-tight ${freeCol}`}
+                      >
+                        {formatGB(p.free)}{" "}
+                        <span className="text-[10px] font-normal text-theme-text-muted">
+                          {t("dashboard.charts.free", "free")}
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-theme-text-muted glass-num">
+                        {formatGB(p.total)} {t("dashboard.charts.total", "total")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <div className="h-1.5 flex-1 rounded-full bg-theme-bg/60 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${barCol}`}
+                        style={{ width: `${Math.min(100, p.pct)}%` }}
+                      />
+                    </div>
+                    <span className="text-[11px] text-theme-text-muted glass-num w-9 text-right">
+                      {p.pct.toFixed(0)}%
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+            {hiddenPools > 0 && (
+              <p className="text-[11px] text-center text-theme-text-muted">
+                +{hiddenPools} {t("dashboard.charts.more", "more")}
+              </p>
+            )}
+          </div>
         </div>
       )}
-      <StatGrid
-        tiles={[
-          {
-            label: t("dashboard.charts.paths", "Paths"),
-            value: totalPaths,
-            color: "var(--theme-primary)",
-          },
-          {
-            label: t("dashboard.charts.services", "Services"),
-            value: servicesWithStorage,
-            color: "#22d3ee",
-          },
-          {
-            label: t("dashboard.charts.avg", "Avg"),
-            value: `${avgUsage.toFixed(0)}%`,
-            color: storageStatusColor,
-          },
-          {
-            label: t("dashboard.charts.healthy", "Healthy"),
-            value: healthy,
-            color: "#22c55e",
-          },
-          {
-            label: t("dashboard.charts.warning", "Warning"),
-            value: warning,
-            color: "#f59e0b",
-            className: "bg-yellow-500/10 border-yellow-500/30",
-          },
-          {
-            label: t("dashboard.charts.critical", "Critical"),
-            value: critical,
-            color: "#ef4444",
-            className: "bg-red-500/10 border-red-500/30",
-          },
-        ]}
-      />
     </ChartCard>
   );
 }

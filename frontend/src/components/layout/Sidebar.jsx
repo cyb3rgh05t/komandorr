@@ -902,7 +902,7 @@ export default function Sidebar() {
       <aside
         className={`
           fixed md:sticky top-0 left-0 h-screen z-40
-          ops-sidebar
+          glass-sidebar
           transition-all duration-300 ease-in-out
           ${
             isOpen

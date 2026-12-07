@@ -1078,44 +1078,55 @@ select:-internal-autofill-selected {
 }
 
 /* ========================================
-   OPS / NEON DESIGN SYSTEM
-   Dense ops-dashboard look with neon accents. Everything is derived from the
-   existing theme variables so all themes keep working.
+   MODERN GLASS DESIGN SYSTEM
+   Translucent blurred surfaces, soft shadows and rounded corners. Everything
+   is derived from the existing theme variables so all themes keep working.
    ======================================== */
 
 :root {
-  --ops-glow: color-mix(in srgb, var(--theme-primary) 45%, transparent);
-  --ops-glow-soft: color-mix(in srgb, var(--theme-primary) 18%, transparent);
-  --ops-line: color-mix(in srgb, var(--theme-border) 80%, var(--theme-primary));
-  --ops-mono:
-    ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
-}
-
-/* Denser global scale (all rem-based spacing and type shrinks ~6%) */
-@media (min-width: 1024px) {
-  html {
-    font-size: 15px;
-  }
-}
-
-body {
-  font-variant-numeric: tabular-nums;
+  --glass-border: color-mix(in srgb, var(--theme-text) 12%, transparent);
+  --glass-border-strong: color-mix(in srgb, var(--theme-text) 20%, transparent);
+  --glass-bg: color-mix(in srgb, var(--theme-bg-card) 62%, transparent);
+  --glass-bg-solid: color-mix(in srgb, var(--theme-bg-card) 86%, transparent);
+  --glass-tint: color-mix(in srgb, var(--theme-primary) 14%, transparent);
+  --glass-shadow:
+    0 10px 30px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 ::selection {
-  background: var(--ops-glow);
+  background: var(--glass-tint);
   color: var(--theme-text-hover);
 }
 
 :focus-visible {
-  outline: 1px solid var(--theme-primary);
+  outline: 2px solid color-mix(in srgb, var(--theme-primary) 70%, transparent);
   outline-offset: 2px;
 }
 
-/* Slim neon scrollbars */
+/* Soft ambient backdrop so the glass has something to refract */
+html::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      55% 45% at 12% 8%,
+      color-mix(in srgb, var(--theme-primary) 9%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 40% at 92% 92%,
+      color-mix(in srgb, var(--theme-primary) 6%, transparent),
+      transparent 70%
+    );
+}
+
+/* Rounded, slim scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -1123,94 +1134,67 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--ops-line);
-  border-radius: 2px;
+  background: var(--glass-border-strong);
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--theme-primary);
 }
 
-/* Sharper, tighter radii */
+/* Softer, larger radii */
 .rounded-md {
-  border-radius: 3px;
+  border-radius: 8px;
 }
 .rounded-lg {
-  border-radius: 4px;
+  border-radius: 12px;
 }
-.rounded-xl,
+.rounded-xl {
+  border-radius: 16px;
+}
 .rounded-2xl {
-  border-radius: 6px;
+  border-radius: 20px;
 }
 
-/* Panels: every card surface gets a faint top highlight and a hairline border.
-   Large panels (rounded-xl) additionally get neon corner brackets, drawn with
-   background gradients so no positioning is required. */
+/* Glass surfaces. Small cards are translucent; large panels (rounded-xl and
+   .glass-panel) additionally blur what is behind them. Blur is intentionally
+   not applied to every card: backdrop-filter makes the element a containing
+   block for fixed descendants. */
 .bg-theme-card {
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.035),
-    rgba(255, 255, 255, 0) 45%
-  );
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background-color: var(--glass-bg-solid);
+  box-shadow: var(--glass-shadow);
 }
 
 .border-theme {
-  border-color: var(--ops-line);
+  border-color: var(--glass-border);
 }
 
 .bg-theme-card.rounded-xl,
-.ops-panel {
-  --ops-tick: var(--theme-primary);
-  background-image:
-    linear-gradient(var(--ops-tick), var(--ops-tick)),
-    linear-gradient(var(--ops-tick), var(--ops-tick)),
-    linear-gradient(var(--ops-tick), var(--ops-tick)),
-    linear-gradient(var(--ops-tick), var(--ops-tick)),
-    linear-gradient(var(--ops-tick), var(--ops-tick)),
-    linear-gradient(var(--ops-tick), var(--ops-tick)),
-    linear-gradient(var(--ops-tick), var(--ops-tick)),
-    linear-gradient(var(--ops-tick), var(--ops-tick)),
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.035),
-      rgba(255, 255, 255, 0) 45%
-    );
-  background-repeat: no-repeat;
-  background-size:
-    9px 1px,
-    1px 9px,
-    9px 1px,
-    1px 9px,
-    9px 1px,
-    1px 9px,
-    9px 1px,
-    1px 9px,
-    100% 100%;
-  background-position:
-    0 0,
-    0 0,
-    100% 0,
-    100% 0,
-    0 100%,
-    0 100%,
-    100% 100%,
-    100% 100%,
-    0 0;
+.glass-panel {
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
   transition:
     border-color 0.2s,
-    box-shadow 0.2s;
+    box-shadow 0.2s,
+    background-color 0.2s;
+}
+
+.bg-theme-card.rounded-xl:hover,
+.glass-panel:hover {
+  border-color: var(--glass-border-strong);
 }
 
 .bg-theme-hover {
   background-image: none;
 }
 
+
 /* Inputs */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 textarea,
 select {
-  border-radius: 4px;
+  border-radius: 10px;
   transition:
     border-color 0.15s,
     box-shadow 0.15s;
@@ -1219,16 +1203,14 @@ select {
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
 textarea:focus {
   border-color: var(--theme-primary) !important;
-  box-shadow: 0 0 0 1px var(--theme-primary) !important;
+  box-shadow: 0 0 0 3px var(--glass-tint) !important;
   outline: none !important;
 }
 
 /* Tables */
 table thead th {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--theme-text-muted);
 }
 
@@ -1237,44 +1219,40 @@ table tbody tr {
 }
 
 table tbody tr:hover > td {
-  background-color: var(--ops-glow-soft);
+  background-color: color-mix(in srgb, var(--theme-text) 5%, transparent);
 }
 
 /* Modals / dialogs */
 .bg-modal {
-  border: 1px solid var(--ops-line);
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.4),
-    0 20px 60px -15px rgba(0, 0, 0, 0.8);
+  border: 1px solid var(--glass-border-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  backdrop-filter: blur(24px) saturate(140%);
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7);
 }
 
-/* Reusable ops helpers */
-.ops-num {
-  font-family: var(--ops-mono);
+/* Reusable glass helpers */
+.glass-num {
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
-.ops-label {
-  font-size: 0.66rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+.glass-label {
+  font-size: 0.75rem;
+  font-weight: 500;
   color: var(--theme-text-muted);
 }
 
-.ops-divider {
+.glass-divider {
   height: 1px;
   background: linear-gradient(
     90deg,
-    var(--theme-primary),
-    var(--ops-line) 35%,
+    transparent,
+    var(--glass-border-strong),
     transparent
   );
-  opacity: 0.7;
 }
 
-@keyframes opsPulse {
+@keyframes glassPulse {
   0%,
   100% {
     opacity: 1;
@@ -1284,76 +1262,81 @@ table tbody tr:hover > td {
   }
 }
 
-.ops-live-dot {
+.glass-live-dot {
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 9999px;
   background: #22c55e;
-  animation: opsPulse 2s ease-in-out infinite;
+  animation: glassPulse 2s ease-in-out infinite;
 }
 
-/* Top bar */
-.ops-topbar {
-  background: color-mix(in srgb, var(--theme-bg-card) 82%, transparent);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--ops-line);
+/* Top bar. The blur lives on a pseudo-element so the bar itself is not a
+   containing block for the fixed click-away overlays of its dropdowns. */
+.glass-topbar {
+  background: color-mix(in srgb, var(--theme-bg-card) 55%, transparent);
+  border-bottom: 1px solid var(--glass-border);
 }
 
-/* Sidebar */
-.ops-sidebar {
-  background: var(--theme-bg-card);
-  border-right: 1px solid var(--ops-line);
+.glass-topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
 }
 
-.ops-sidebar ul.space-y-2 > * + * {
+/* Sidebar: floating glass rail */
+.glass-sidebar {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  border-right: 1px solid var(--glass-border);
+}
+
+.glass-sidebar ul.space-y-2 > * + * {
   margin-top: 0.25rem;
 }
 
-.ops-sidebar nav button,
-.ops-sidebar nav a {
-  font-size: 0.8125rem;
+.glass-sidebar nav button,
+.glass-sidebar nav a {
+  font-size: 0.875rem;
   font-weight: 500;
-  letter-spacing: 0.01em;
 }
 
-.ops-sidebar nav .py-3 {
-  padding-top: 0.5rem;
-  padding-bottom: 0.5rem;
+.glass-sidebar nav .py-3,
+.glass-sidebar nav .md\:py-3 {
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
 }
 
-.ops-sidebar nav .md\:py-3 {
-  padding-top: 0.5rem;
-  padding-bottom: 0.5rem;
+.glass-sidebar nav .py-2 {
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
 }
 
-.ops-sidebar nav .px-4 {
-  padding-left: 0.75rem;
-  padding-right: 0.75rem;
-}
-
-.ops-sidebar nav .py-2 {
-  padding-top: 0.35rem;
-  padding-bottom: 0.35rem;
-}
-
-/* Active nav item: neon left bar + soft tinted fill instead of a solid block */
-.ops-sidebar .bg-theme-primary.text-black {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--theme-primary) 24%, transparent),
-    transparent
-  ) !important;
+/* Active nav item: soft tinted pill instead of a solid block */
+.glass-sidebar .bg-theme-primary.text-black {
+  background: var(--glass-tint) !important;
   color: var(--theme-primary) !important;
-  box-shadow: inset 2px 0 0 var(--theme-primary);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--theme-primary) 30%, transparent);
 }
 
-.ops-sidebar nav button:not(.bg-theme-primary):hover,
-.ops-sidebar nav a:not(.bg-theme-primary):hover {
-  box-shadow: inset 2px 0 0 var(--ops-line);
+.glass-sidebar nav button:not(.bg-theme-primary):hover,
+.glass-sidebar nav a:not(.bg-theme-primary):hover {
+  background: color-mix(in srgb, var(--theme-text) 7%, transparent);
 }
 
-.ops-sidebar .border-l {
-  border-color: var(--ops-line);
+.glass-sidebar .border-l {
+  border-color: var(--glass-border);
 }
+
+/* Centered content column */
+.glass-content {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+}
+

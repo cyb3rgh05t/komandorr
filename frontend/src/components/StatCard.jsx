@@ -4,12 +4,12 @@ import { Link } from "react-router-dom";
 /**
  * Unified status / summary card used across all pages.
  *
- * Layout: [label + value] on the left (mono value), icon on the right, neon
- * accent bar on the left edge. Part of the ops/neon design system (`ops-panel`).
- *  - dense padding, rounded-lg, hairline border, corner brackets
- *  - label: `ops-label` (small uppercase tracked)
- *  - value: `ops-num` bold in the color variant
- *  - icon: w-6/w-7 in the color variant with a soft glow
+ * Layout: [label + value] on the left, icon in a tinted rounded tile on the
+ * right. Part of the modern glass design system (`glass-panel`).
+ *  - rounded-2xl, translucent blurred surface, soft shadow
+ *  - label: `glass-label` (small muted)
+ *  - value: `glass-num` semibold in the color variant
+ *  - icon: w-5 inside a w-10 tile tinted with the color variant
  *
  * Props:
  *  - label, value      content
@@ -97,38 +97,39 @@ function StatCard({
   className = "",
 }) {
   const c = STAT_COLORS[color] || STAT_COLORS["theme-primary"];
-  const base = `ops-panel relative overflow-hidden bg-theme-card border rounded-lg pl-4 pr-3 py-2.5 transition-all ${c.hover} ${
+  const base = `glass-panel relative overflow-hidden bg-theme-card border rounded-2xl px-4 py-3 transition-all ${c.hover} ${
     active ? c.ring : "border-theme"
   } ${className}`;
 
   const inner = (
-    <>
-      <span
-        className={`absolute left-0 top-0 bottom-0 w-[3px] bg-current opacity-80 ${c.text}`}
-      />
-      <div className="flex items-center justify-between gap-3 text-left">
-        <div className="space-y-0.5 min-w-0 flex-1">
-          <p className="ops-label flex items-center gap-1">
-            <span className="truncate">{label}</span>
-          </p>
-          <p
-            className={`ops-num text-lg sm:text-xl lg:text-2xl font-bold leading-tight ${valueClass || c.text} truncate`}
-            title={
-              typeof value === "string" || typeof value === "number"
-                ? String(value)
-                : undefined
-            }
-          >
-            {value}
-          </p>
-        </div>
-        {Icon ? (
-          <Icon
-            className={`w-6 h-6 lg:w-7 lg:h-7 ${c.text} shrink-0 opacity-70`}
-          />
-        ) : null}
+    <div className="flex items-center justify-between gap-3 text-left">
+      <div className="space-y-0.5 min-w-0 flex-1">
+        <p className="glass-label flex items-center gap-1">
+          <span className="truncate">{label}</span>
+        </p>
+        <p
+          className={`glass-num text-lg sm:text-xl lg:text-2xl font-semibold leading-tight ${valueClass || c.text} truncate`}
+          title={
+            typeof value === "string" || typeof value === "number"
+              ? String(value)
+              : undefined
+          }
+        >
+          {value}
+        </p>
       </div>
-    </>
+      {Icon ? (
+        <span
+          className={`inline-flex items-center justify-center w-10 h-10 rounded-xl shrink-0 ${c.text}`}
+          style={{
+            backgroundColor:
+              "color-mix(in srgb, currentColor 14%, transparent)",
+          }}
+        >
+          <Icon className="w-5 h-5" />
+        </span>
+      ) : null}
+    </div>
   );
 
   if (to) {

@@ -4,16 +4,16 @@ export default function PageHeader({ icon: Icon, title, subtitle, actions }) {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
         <div className="flex items-center gap-3 min-w-0">
           {Icon && (
-            <Icon className="w-6 h-6 sm:w-7 sm:h-7 text-theme-primary shrink-0" />
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl shrink-0 text-theme-primary bg-theme-primary/10 border border-theme-primary/20">
+              <Icon className="w-5 h-5" />
+            </span>
           )}
           <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold uppercase tracking-wider text-theme-text leading-tight truncate">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-theme-text leading-tight truncate">
               {title}
             </h1>
             {subtitle && (
-              <p className="ops-label normal-case tracking-normal truncate mt-0.5">
-                {subtitle}
-              </p>
+              <p className="glass-label truncate mt-0.5">{subtitle}</p>
             )}
           </div>
         </div>
@@ -23,7 +23,6 @@ export default function PageHeader({ icon: Icon, title, subtitle, actions }) {
           </div>
         )}
       </div>
-      <div className="ops-divider" />
     </div>
   );
 }
