@@ -4,11 +4,12 @@ import { Link } from "react-router-dom";
 /**
  * Unified status / summary card used across all pages.
  *
- * Layout: [label + value] on the left, big icon on the right.
- *  - p-4, rounded-lg, border, hover:shadow-md
- *  - label: text-xs uppercase tracking-wider text-theme-text-muted (with small icon)
- *  - value: text-2xl font-bold in the color variant
- *  - icon: w-8 h-8 in the color variant
+ * Layout: [label + value] on the left (mono value), icon on the right, neon
+ * accent bar on the left edge. Part of the ops/neon design system (`ops-panel`).
+ *  - dense padding, rounded-lg, hairline border, corner brackets
+ *  - label: `ops-label` (small uppercase tracked)
+ *  - value: `ops-num` bold in the color variant
+ *  - icon: w-6/w-7 in the color variant with a soft glow
  *
  * Props:
  *  - label, value      content
@@ -96,32 +97,38 @@ function StatCard({
   className = "",
 }) {
   const c = STAT_COLORS[color] || STAT_COLORS["theme-primary"];
-  const base = `bg-theme-card border rounded-lg p-4 transition-all hover:shadow-md ${c.hover} ${
+  const base = `ops-panel relative overflow-hidden bg-theme-card border rounded-lg pl-4 pr-3 py-2.5 transition-all ${c.hover} ${
     active ? c.ring : "border-theme"
   } ${className}`;
 
   const inner = (
-    <div className="flex items-center justify-between gap-3 text-left">
-      <div className="space-y-1 min-w-0 flex-1">
-        <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-          {Icon ? <Icon className={`w-3 h-3 ${c.text} shrink-0`} /> : null}
-          <span className="truncate">{label}</span>
-        </p>
-        <p
-          className={`text-lg sm:text-xl lg:text-2xl font-bold ${valueClass || c.text} truncate`}
-          title={
-            typeof value === "string" || typeof value === "number"
-              ? String(value)
-              : undefined
-          }
-        >
-          {value}
-        </p>
+    <>
+      <span
+        className={`absolute left-0 top-0 bottom-0 w-[3px] bg-current opacity-80 ${c.text}`}
+      />
+      <div className="flex items-center justify-between gap-3 text-left">
+        <div className="space-y-0.5 min-w-0 flex-1">
+          <p className="ops-label flex items-center gap-1">
+            <span className="truncate">{label}</span>
+          </p>
+          <p
+            className={`ops-num text-lg sm:text-xl lg:text-2xl font-bold leading-tight ${valueClass || c.text} truncate`}
+            title={
+              typeof value === "string" || typeof value === "number"
+                ? String(value)
+                : undefined
+            }
+          >
+            {value}
+          </p>
+        </div>
+        {Icon ? (
+          <Icon
+            className={`w-6 h-6 lg:w-7 lg:h-7 ${c.text} shrink-0 opacity-70`}
+          />
+        ) : null}
       </div>
-      {Icon ? (
-        <Icon className={`w-6 h-6 lg:w-8 lg:h-8 ${c.text} shrink-0`} />
-      ) : null}
-    </div>
+    </>
   );
 
   if (to) {

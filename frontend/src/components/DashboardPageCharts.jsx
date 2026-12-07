@@ -290,17 +290,19 @@ function ChartCard({
 }) {
   return (
     <div
-      className={`group bg-theme-card border border-theme rounded-xl p-3 flex flex-col gap-2 h-full transition-all ${
+      className={`group ops-panel bg-theme-card border border-theme rounded-xl p-3 flex flex-col gap-2 h-full transition-all ${
         onClick
-          ? "cursor-pointer hover:border-theme-primary/60 hover:shadow-md"
+          ? "cursor-pointer hover:border-theme-primary/60"
           : ""
       }`}
       onClick={onClick}
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 min-w-0">
-          {Icon && <Icon className={`w-4 h-4 ${iconColor} shrink-0`} />}
-          <h3 className="text-sm font-semibold text-theme-text truncate">
+          {Icon && (
+            <Icon className={`w-4 h-4 ${iconColor} shrink-0`} />
+          )}
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-theme-text truncate">
             {title}
           </h3>
         </div>
@@ -308,12 +310,13 @@ function ChartCard({
           <ChevronRight className="w-4 h-4 text-theme-text-muted group-hover:text-theme-primary transition-colors shrink-0" />
         )}
       </div>
+      <div className="ops-divider -mt-1" />
       {tabs}
       <div className="flex-1 min-h-[110px] flex flex-col items-center justify-start gap-2.5 pt-1.5">
         {children}
       </div>
       {footer && (
-        <div className="text-[11px] text-theme-text-muted text-center border-t border-theme pt-1.5">
+        <div className="ops-num text-[10.5px] text-theme-text-muted text-center border-t border-theme pt-1.5">
           {footer}
         </div>
       )}
@@ -3939,6 +3942,9 @@ export function DashboardLayoutProvider({ children }) {
     setHidden([]);
   }, []);
 
+  // Cards that currently render nothing (e.g. their instance was removed).
+  const [emptyIds, setEmptyIds] = useState([]);
+
   const toggleHidden = useCallback((id) => {
     setHidden((prev) =>
       prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id],
@@ -3954,8 +3960,10 @@ export function DashboardLayoutProvider({ children }) {
       resetOrder,
       hidden,
       toggleHidden,
+      emptyIds,
+      setEmptyIds,
     }),
-    [order, editMode, resetOrder, hidden, toggleHidden],
+    [order, editMode, resetOrder, hidden, toggleHidden, emptyIds],
   );
 
   return (
@@ -3977,7 +3985,9 @@ export function useDashboardLayout() {
 
 export function DashboardLayoutToolbar() {
   const { t } = useTranslation();
-  const { editMode, setEditMode, resetOrder, hidden } = useDashboardLayout();
+  const { editMode, setEditMode, resetOrder, hidden, emptyIds } =
+    useDashboardLayout();
+  const hiddenCount = hidden.filter((id) => !emptyIds.includes(id)).length;
   return (
     <>
       {editMode && (
@@ -4020,9 +4030,9 @@ export function DashboardLayoutToolbar() {
             <span className="text-xs sm:text-sm">
               {t("dashboard.layout.edit", "Edit layout")}
             </span>
-            {hidden.length > 0 && (
+            {hiddenCount > 0 && (
               <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-theme-primary text-[10px] font-bold text-white leading-none">
-                {hidden.length}
+                {hiddenCount}
               </span>
             )}
           </>
@@ -4095,9 +4105,35 @@ export default function DashboardPageCharts() {
 
   const defaultOrder = useMemo(() => CARDS.map((c) => c.id), [CARDS]);
 
-  const { editMode, order, setOrder, hidden, toggleHidden } =
+  const { editMode, order, setOrder, hidden, toggleHidden, setEmptyIds } =
     useDashboardLayout();
   const dragId = useRef(null);
+  const gridRef = useRef(null);
+
+  // Detect cards whose component rendered nothing (instance removed / not
+  // configured) so stale "hidden" entries don't count or linger.
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return undefined;
+    const scan = () => {
+      const empty = Array.from(grid.querySelectorAll("[data-card-id]"))
+        .filter((slot) => {
+          const content = slot.querySelector(":scope > .dashboard-card-content");
+          return content && content.childNodes.length === 0;
+        })
+        .map((slot) => slot.getAttribute("data-card-id"))
+        .sort();
+      setEmptyIds((prev) =>
+        prev.length === empty.length && prev.every((v, i) => v === empty[i])
+          ? prev
+          : empty,
+      );
+    };
+    scan();
+    const observer = new MutationObserver(scan);
+    observer.observe(grid, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [setEmptyIds]);
 
   // Keep stored order in sync with default order if registry changes
   useEffect(() => {
@@ -4159,19 +4195,22 @@ export default function DashboardPageCharts() {
     [order, CARDS],
   );
 
-  const visibleCards = editMode
-    ? orderedCards
-    : orderedCards.filter(({ id }) => !hidden.includes(id));
+  const visibleCards = orderedCards;
 
   return (
     <div className="flex flex-col gap-2">
       {/* Card grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2 sm:gap-3 xl:gap-4 items-stretch">
+      <div
+        ref={gridRef}
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2 sm:gap-3 xl:gap-4 items-stretch"
+      >
         {visibleCards.map(({ id, label, Component }, idx) => {
           const isHidden = hidden.includes(id);
           return (
             <div
               key={id}
+              data-card-id={id}
+              style={!editMode && isHidden ? { display: "none" } : undefined}
               draggable={editMode}
               onDragStart={editMode ? handleDragStart(id) : undefined}
               onDragOver={handleDragOver}
