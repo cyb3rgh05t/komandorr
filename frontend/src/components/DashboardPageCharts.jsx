@@ -298,19 +298,15 @@ function ChartCard({
 }) {
   return (
     <div
-      className={`group glass-panel bg-theme-card border border-theme rounded-2xl p-4 flex flex-col gap-3 h-full transition-all ${
+      className={`group gf-panel bg-theme-card border border-theme rounded-xl flex flex-col h-full transition-all ${
         onClick ? "cursor-pointer hover:border-theme-primary/50" : ""
       }`}
       onClick={onClick}
     >
-      <div className="flex items-center justify-between">
+      <div className="gf-panel-head flex items-center justify-between gap-2 px-3 py-2 rounded-t-[7px]">
         <div className="flex items-center gap-2 min-w-0">
-          {Icon && (
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg shrink-0 bg-theme-primary/10">
-              <Icon className={`w-4 h-4 ${iconColor}`} />
-            </span>
-          )}
-          <h3 className="text-sm font-semibold text-theme-text truncate">
+          {Icon && <Icon className={`w-4 h-4 shrink-0 ${iconColor}`} />}
+          <h3 className="text-sm font-medium text-theme-text truncate">
             {title}
           </h3>
         </div>
@@ -318,12 +314,17 @@ function ChartCard({
           <ChevronRight className="w-4 h-4 text-theme-text-muted group-hover:text-theme-primary transition-colors shrink-0" />
         )}
       </div>
-      {tabs}
-      <div className="flex-1 min-h-[110px] flex flex-col items-center justify-start gap-2.5 pt-1.5">
-        {children}
+      <div className="flex-1 flex flex-col gap-3 p-3">
+        {tabs}
+        <div className="flex-1 min-h-[110px] flex flex-col items-center justify-start gap-2.5">
+          {children}
+        </div>
       </div>
       {footer && (
-        <div className="glass-num text-[11px] text-theme-text-muted text-center border-t border-theme pt-2">
+        <div
+          className="gf-num border-t border-theme text-[11px] text-theme-text-muted text-center px-3 py-1.5 rounded-b-[7px]"
+          style={{ background: "var(--gf-panel-head)" }}
+        >
           {footer}
         </div>
       )}
@@ -1663,7 +1664,7 @@ function StorageCard() {
             />
             <div className="flex-1 min-w-0 flex flex-col gap-2">
               <div>
-                <p className="glass-label">
+                <p className="gf-label">
                   {t("dashboard.charts.avgUsage", "Average usage")}
                 </p>
                 <p className="text-xs text-theme-text-muted">
@@ -1700,7 +1701,7 @@ function StorageCard() {
                       style={{ backgroundColor: color }}
                     />
                     {label}
-                    <span className="text-theme-text font-semibold glass-num">
+                    <span className="text-theme-text font-semibold gf-num">
                       {count}
                     </span>
                   </span>
@@ -1743,14 +1744,14 @@ function StorageCard() {
                     </div>
                     <div className="text-right shrink-0">
                       <p
-                        className={`text-sm font-semibold glass-num leading-tight ${freeCol}`}
+                        className={`text-sm font-semibold gf-num leading-tight ${freeCol}`}
                       >
                         {formatGB(p.free)}{" "}
                         <span className="text-[10px] font-normal text-theme-text-muted">
                           {t("dashboard.charts.free", "free")}
                         </span>
                       </p>
-                      <p className="text-[11px] text-theme-text-muted glass-num">
+                      <p className="text-[11px] text-theme-text-muted gf-num">
                         {formatGB(p.total)} {t("dashboard.charts.total", "total")}
                       </p>
                     </div>
@@ -1762,7 +1763,7 @@ function StorageCard() {
                         style={{ width: `${Math.min(100, p.pct)}%` }}
                       />
                     </div>
-                    <span className="text-[11px] text-theme-text-muted glass-num w-9 text-right">
+                    <span className="text-[11px] text-theme-text-muted gf-num w-9 text-right">
                       {p.pct.toFixed(0)}%
                     </span>
                   </div>

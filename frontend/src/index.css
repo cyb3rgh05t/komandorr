@@ -1078,52 +1078,32 @@ select:-internal-autofill-selected {
 }
 
 /* ========================================
-   MODERN GLASS DESIGN SYSTEM
-   Translucent blurred surfaces, soft shadows and rounded corners. Everything
-   is derived from the existing theme variables so all themes keep working.
+   GRAFANA / DEVOPS DESIGN SYSTEM
+   Flat, data-first panels with a titled header strip, small radii, hairline
+   borders and no blur/shadow effects. Everything is derived from the existing
+   theme variables so all themes keep working.
    ======================================== */
 
 :root {
-  --glass-border: color-mix(in srgb, var(--theme-text) 12%, transparent);
-  --glass-border-strong: color-mix(in srgb, var(--theme-text) 20%, transparent);
-  --glass-bg: color-mix(in srgb, var(--theme-bg-card) 62%, transparent);
-  --glass-bg-solid: color-mix(in srgb, var(--theme-bg-card) 86%, transparent);
-  --glass-tint: color-mix(in srgb, var(--theme-primary) 14%, transparent);
-  --glass-shadow:
-    0 10px 30px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --gf-border: color-mix(in srgb, var(--theme-text) 11%, transparent);
+  --gf-border-strong: color-mix(in srgb, var(--theme-text) 22%, transparent);
+  --gf-panel: var(--theme-bg-card);
+  --gf-panel-head: color-mix(in srgb, var(--theme-text) 3%, var(--theme-bg-card));
+  --gf-hover: color-mix(in srgb, var(--theme-text) 6%, transparent);
+  --gf-tint: color-mix(in srgb, var(--theme-primary) 14%, transparent);
 }
 
 ::selection {
-  background: var(--glass-tint);
+  background: var(--gf-tint);
   color: var(--theme-text-hover);
 }
 
 :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--theme-primary) 70%, transparent);
-  outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--theme-primary) 75%, transparent);
+  outline-offset: 1px;
 }
 
-/* Soft ambient backdrop so the glass has something to refract */
-html::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      55% 45% at 12% 8%,
-      color-mix(in srgb, var(--theme-primary) 9%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      50% 40% at 92% 92%,
-      color-mix(in srgb, var(--theme-primary) 6%, transparent),
-      transparent 70%
-    );
-}
-
-/* Rounded, slim scrollbars */
+/* Square, slim scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -1134,67 +1114,55 @@ html::after {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--glass-border-strong);
-  border-radius: 9999px;
+  background: var(--gf-border-strong);
+  border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--theme-primary);
 }
 
-/* Softer, larger radii */
+/* Grafana-style radii, slightly softened */
 .rounded-md {
-  border-radius: 8px;
+  border-radius: 4px;
 }
 .rounded-lg {
-  border-radius: 12px;
+  border-radius: 6px;
 }
-.rounded-xl {
-  border-radius: 16px;
-}
+.rounded-xl,
 .rounded-2xl {
-  border-radius: 20px;
+  border-radius: 8px;
 }
 
-/* Glass surfaces. Small cards are translucent; large panels (rounded-xl and
-   .glass-panel) additionally blur what is behind them. Blur is intentionally
-   not applied to every card: backdrop-filter makes the element a containing
-   block for fixed descendants. */
+/* Panels: flat surface with a hairline border, no shadow, no blur. */
 .bg-theme-card {
-  background-color: var(--glass-bg-solid);
-  box-shadow: var(--glass-shadow);
+  background-color: var(--gf-panel);
+  box-shadow: none;
 }
 
 .border-theme {
-  border-color: var(--glass-border);
+  border-color: var(--gf-border);
 }
 
 .bg-theme-card.rounded-xl,
-.glass-panel {
-  background-color: var(--glass-bg);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s,
-    background-color 0.2s;
+.gf-panel {
+  transition: border-color 0.15s;
 }
 
 .bg-theme-card.rounded-xl:hover,
-.glass-panel:hover {
-  border-color: var(--glass-border-strong);
+.gf-panel:hover {
+  border-color: var(--gf-border-strong);
 }
 
 .bg-theme-hover {
   background-image: none;
 }
 
-
 /* Inputs */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 textarea,
 select {
-  border-radius: 10px;
+  border-radius: 6px;
   transition:
     border-color 0.15s,
     box-shadow 0.15s;
@@ -1203,7 +1171,7 @@ select {
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
 textarea:focus {
   border-color: var(--theme-primary) !important;
-  box-shadow: 0 0 0 3px var(--glass-tint) !important;
+  box-shadow: 0 0 0 1px var(--theme-primary) !important;
   outline: none !important;
 }
 
@@ -1212,129 +1180,112 @@ table thead th {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--theme-text-muted);
+  background: var(--gf-panel-head);
 }
 
 table tbody tr {
-  transition: background-color 0.15s;
+  transition: background-color 0.1s;
 }
 
 table tbody tr:hover > td {
-  background-color: color-mix(in srgb, var(--theme-text) 5%, transparent);
+  background-color: var(--gf-hover);
 }
 
 /* Modals / dialogs */
 .bg-modal {
-  border: 1px solid var(--glass-border-strong);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
-  backdrop-filter: blur(24px) saturate(140%);
-  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7);
+  border: 1px solid var(--gf-border-strong);
+  box-shadow: 0 12px 40px -8px rgba(0, 0, 0, 0.7);
 }
 
-/* Reusable glass helpers */
-.glass-num {
+/* Reusable helpers */
+.gf-num {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
 
-.glass-label {
+.gf-label {
   font-size: 0.75rem;
   font-weight: 500;
   color: var(--theme-text-muted);
 }
 
-.glass-divider {
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--glass-border-strong),
-    transparent
-  );
-}
-
-@keyframes glassPulse {
+@keyframes gfPulse {
   0%,
   100% {
     opacity: 1;
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.4;
   }
 }
 
-.glass-live-dot {
+.gf-live-dot {
   display: inline-block;
   width: 7px;
   height: 7px;
   border-radius: 9999px;
   background: #22c55e;
-  animation: glassPulse 2s ease-in-out infinite;
+  animation: gfPulse 2s ease-in-out infinite;
 }
 
-/* Top bar. The blur lives on a pseudo-element so the bar itself is not a
-   containing block for the fixed click-away overlays of its dropdowns. */
-.glass-topbar {
-  background: color-mix(in srgb, var(--theme-bg-card) 55%, transparent);
-  border-bottom: 1px solid var(--glass-border);
+/* Panel header strip (title row) */
+.gf-panel-head {
+  background: var(--gf-panel-head);
+  border-bottom: 1px solid var(--gf-border);
 }
 
-.glass-topbar::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
+/* Top bar */
+.gf-topbar {
+  background: var(--gf-panel);
+  border-bottom: 1px solid var(--gf-border);
 }
 
-/* Sidebar: floating glass rail */
-.glass-sidebar {
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
-  border-right: 1px solid var(--glass-border);
+/* Sidebar: flat nav rail */
+.gf-sidebar {
+  background: var(--gf-panel);
+  border-right: 1px solid var(--gf-border);
 }
 
-.glass-sidebar ul.space-y-2 > * + * {
-  margin-top: 0.25rem;
+.gf-sidebar ul.space-y-2 > * + * {
+  margin-top: 0.125rem;
 }
 
-.glass-sidebar nav button,
-.glass-sidebar nav a {
-  font-size: 0.875rem;
+.gf-sidebar nav button,
+.gf-sidebar nav a {
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 
-.glass-sidebar nav .py-3,
-.glass-sidebar nav .md\:py-3 {
-  padding-top: 0.55rem;
-  padding-bottom: 0.55rem;
+.gf-sidebar nav .py-3,
+.gf-sidebar nav .md\:py-3 {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
 }
 
-.glass-sidebar nav .py-2 {
-  padding-top: 0.4rem;
-  padding-bottom: 0.4rem;
+.gf-sidebar nav .py-2 {
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
 }
 
-/* Active nav item: soft tinted pill instead of a solid block */
-.glass-sidebar .bg-theme-primary.text-black {
-  background: var(--glass-tint) !important;
-  color: var(--theme-primary) !important;
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--theme-primary) 30%, transparent);
+/* Active nav item: neutral highlight with a 2px accent bar on the left */
+.gf-sidebar .bg-theme-primary.text-black {
+  background: var(--gf-hover) !important;
+  color: var(--theme-text-hover) !important;
+  box-shadow: inset 2px 0 0 var(--theme-primary);
 }
 
-.glass-sidebar nav button:not(.bg-theme-primary):hover,
-.glass-sidebar nav a:not(.bg-theme-primary):hover {
-  background: color-mix(in srgb, var(--theme-text) 7%, transparent);
+.gf-sidebar nav button:not(.bg-theme-primary):hover,
+.gf-sidebar nav a:not(.bg-theme-primary):hover {
+  background: var(--gf-hover);
+  color: var(--theme-text-hover);
 }
 
-.glass-sidebar .border-l {
-  border-color: var(--glass-border);
+.gf-sidebar .border-l {
+  border-color: var(--gf-border);
 }
 
-/* Centered content column */
-.glass-content {
+/* Content column */
+.gf-content {
   width: 100%;
   max-width: 2200px;
   margin-inline: auto;
