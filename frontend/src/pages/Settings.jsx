@@ -61,6 +61,7 @@ export default function Settings() {
 
   // Plex VOD Sync state
   const [plexSyncInstanceId, setPlexSyncInstanceId] = useState("");
+  const [plexSyncEnabled, setPlexSyncEnabled] = useState(true);
 
   // General settings state
   const [logLevel, setLogLevel] = useState("INFO");
@@ -163,6 +164,8 @@ export default function Settings() {
   plexInstancesRef.current = plexInstances;
   const plexSyncInstanceIdRef = useRef(plexSyncInstanceId);
   plexSyncInstanceIdRef.current = plexSyncInstanceId;
+  const plexSyncEnabledRef = useRef(plexSyncEnabled);
+  plexSyncEnabledRef.current = plexSyncEnabled;
   const posterizarrInstancesRef = useRef(posterizarrInstances);
   posterizarrInstancesRef.current = posterizarrInstances;
   const nfsMountInstancesRef = useRef(nfsMountInstances);
@@ -356,6 +359,7 @@ export default function Settings() {
       setTmdbApiKey(data.api.tmdb_api_key);
       setPlexInstances(data.plex?.instances || []);
       setPlexSyncInstanceId(data.plex_sync?.instance_id || "");
+      setPlexSyncEnabled(data.plex_sync?.enabled !== false);
       if (data.overseerr) {
         setOverseerrUrl(data.overseerr.url || "");
         setOverseerrApiKey(data.overseerr.api_key || "");
@@ -903,6 +907,7 @@ export default function Settings() {
         },
         plex_sync: {
           instance_id: plexSyncInstanceIdRef.current || "",
+          enabled: plexSyncEnabledRef.current,
         },
         overseerr: {
           url: overseerrUrl,
@@ -1016,6 +1021,8 @@ export default function Settings() {
       queryClient.invalidateQueries({ queryKey: ["plex-instances"] });
       queryClient.invalidateQueries({ queryKey: ["plex-sessions"] });
       queryClient.invalidateQueries({ queryKey: ["plex-config"] });
+      queryClient.invalidateQueries({ queryKey: ["settings-plex-sync"] });
+      queryClient.invalidateQueries({ queryKey: ["dash-vodsync-settings"] });
       queryClient.invalidateQueries({ queryKey: ["posterizarr-instances"] });
       queryClient.invalidateQueries({ queryKey: ["nfs-instances"] });
       queryClient.invalidateQueries({ queryKey: ["arr-instances"] });
@@ -1985,6 +1992,36 @@ export default function Settings() {
                     monitoring
                   </p>
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between p-4 mb-4 bg-theme-hover backdrop-blur-sm border border-theme rounded-lg hover:border-theme-primary/30 transition-colors">
+                <div>
+                  <h3 className="font-medium text-theme-text mb-1">
+                    {t("settings.plexSyncEnabled", "Enable VoD Plex-Sync")}
+                  </h3>
+                  <p className="text-sm text-theme-muted">
+                    {t(
+                      "settings.plexSyncEnabledHelp",
+                      "When disabled, the VoD Plex-Sync sidebar entry and dashboard card are hidden",
+                    )}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlexSyncEnabled(!plexSyncEnabled);
+                    setPendingChanges(true);
+                  }}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    plexSyncEnabled ? "bg-green-500" : "bg-gray-600"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      plexSyncEnabled ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </button>
               </div>
 
               {plexInstances.length === 0 ? (

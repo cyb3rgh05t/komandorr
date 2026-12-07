@@ -40,6 +40,7 @@ class PlexSettings(BaseModel):
 
 class PlexSyncSettings(BaseModel):
     instance_id: str = ""
+    enabled: bool = True
 
 
 class OverseerrSettings(BaseModel):
@@ -240,7 +241,8 @@ async def get_settings(username: str = Depends(require_auth)):
     # Get Plex VOD Sync settings
     plex_sync_config = config_data.get("plex_sync", {})
     plex_sync_settings = PlexSyncSettings(
-        instance_id=plex_sync_config.get("instance_id", "")
+        instance_id=plex_sync_config.get("instance_id", ""),
+        enabled=plex_sync_config.get("enabled", True),
     )
 
     # Get VoDWisharr settings from config or defaults
@@ -523,9 +525,11 @@ async def update_settings(
     if updates.plex_sync is not None:
         config_data["plex_sync"] = {
             "instance_id": updates.plex_sync.instance_id,
+            "enabled": updates.plex_sync.enabled,
         }
         logger.debug(
-            f"Updated Plex VOD Sync instance_id: {updates.plex_sync.instance_id}"
+            f"Updated Plex VOD Sync instance_id: {updates.plex_sync.instance_id}, "
+            f"enabled: {updates.plex_sync.enabled}"
         )
 
     # Update VoDWisharr settings

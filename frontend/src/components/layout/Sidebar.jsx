@@ -111,6 +111,7 @@ export default function Sidebar() {
     placeholderData: (previousData) => previousData,
   });
   const plexSyncInstanceId = settingsData?.plex_sync?.instance_id || "";
+  const plexSyncEnabled = settingsData?.plex_sync?.enabled !== false;
   const hasSettingsPayload =
     !!settingsData && Object.keys(settingsData).length > 0;
   const hasConfigList = (path) => {
@@ -197,6 +198,7 @@ export default function Sidebar() {
     },
     refetchInterval: 10000,
     staleTime: 5000,
+    enabled: plexSyncEnabled,
     placeholderData: (previousData) => previousData,
   });
 
@@ -649,7 +651,7 @@ export default function Sidebar() {
   );
   const showPlex = shouldShowConfiguredFeature(hasConfigList("plex.instances"));
   const showVodPlexSync = shouldShowConfiguredFeature(
-    hasTextConfig("plex_sync.instance_id"),
+    hasTextConfig("plex_sync.instance_id") && plexSyncEnabled,
   );
   const showVodPortal = shouldShowConfiguredFeature(
     hasTextConfig("overseerr.url") || hasTextConfig("overseerr.api_key"),

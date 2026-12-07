@@ -3047,6 +3047,8 @@ function VodSyncCard() {
 
   const total = movies + shows;
 
+  if (settingsData?.plex_sync?.enabled === false) return null;
+
   return (
     <ChartCard
       icon={RefreshCcw}
