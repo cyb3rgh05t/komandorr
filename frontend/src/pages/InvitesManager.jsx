@@ -25,6 +25,8 @@ import {
   Edit,
   Calendar,
   Server,
+  User,
+  Users,
   Repeat,
   Home,
   Radio,
@@ -537,140 +539,60 @@ const InvitesManager = () => {
               onClick={() => setFilter("all")}
             />
 
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-purple-500/50 hover:bg-purple-500/10">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <svg
-                      className="w-3 h-3 text-purple-500"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                      />
-                    </svg>
-                    {t("invites.stats.plexUsers")}
-                  </p>
-                  <p className="text-2xl font-bold text-purple-500 mt-1">
-                    {plexUsersCount}
-                  </p>
-                </div>
-                <svg
-                  className="w-8 h-8 text-purple-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                  />
-                </svg>
-              </div>
-            </div>
+            <StatCard
+              label={t("invites.stats.plexUsers")}
+              value={plexUsersCount}
+              icon={User}
+              color="purple-500"
+            />
 
-            <div
+            <StatCard
+              label={
+                <>
+                  {t("invites.stats.activeInvites")}
+                  {invites.filter(
+                    (inv) =>
+                      inv.users &&
+                      inv.users.length > 0 &&
+                      !inv.is_expired &&
+                      !inv.is_exhausted &&
+                      inv.is_active,
+                  ).length > 0 && (
+                    <span className="normal-case ml-1">
+                      (
+                      {
+                        invites.filter(
+                          (inv) =>
+                            inv.users &&
+                            inv.users.length > 0 &&
+                            !inv.is_expired &&
+                            !inv.is_exhausted &&
+                            inv.is_active,
+                        ).length
+                      }{" "}
+                      redeemed)
+                    </span>
+                  )}
+                </>
+              }
+              value={stats.active_invites || 0}
+              icon={Check}
+              color="green-500"
+              active={filter === "active"}
               onClick={() => setFilter("active")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all cursor-pointer hover:bg-green-500/10 ${
-                filter === "active"
-                  ? "border-green-500 ring-1 ring-green-500/20"
-                  : "border-theme hover:border-green-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Check className="w-3 h-3 text-green-500" />
-                    {t("invites.stats.activeInvites")}
-                  </p>
-                  <div className="flex items-baseline gap-2 mt-1">
-                    <p className="text-2xl font-bold text-green-500">
-                      {stats.active_invites || 0}
-                    </p>
-                    {invites.filter(
-                      (inv) =>
-                        inv.users &&
-                        inv.users.length > 0 &&
-                        !inv.is_expired &&
-                        !inv.is_exhausted &&
-                        inv.is_active,
-                    ).length > 0 && (
-                      <p className="text-sm text-theme-text-muted">
-                        (
-                        {
-                          invites.filter(
-                            (inv) =>
-                              inv.users &&
-                              inv.users.length > 0 &&
-                              !inv.is_expired &&
-                              !inv.is_exhausted &&
-                              inv.is_active,
-                          ).length
-                        }{" "}
-                        redeemed)
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <Check className="w-8 h-8 text-green-500" />
-              </div>
-            </div>
+            />
 
-            <div
+            <StatCard
+              label={t("invites.stats.redeemed")}
+              value={
+                invites.filter((inv) => inv.users && inv.users.length > 0)
+                  .length
+              }
+              icon={Users}
+              color="blue-500"
+              active={filter === "redeemed"}
               onClick={() => setFilter("redeemed")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all cursor-pointer hover:bg-blue-500/10 ${
-                filter === "redeemed"
-                  ? "border-blue-500 ring-1 ring-blue-500/20"
-                  : "border-theme hover:border-blue-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <svg
-                      className="w-3 h-3 text-blue-500"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-                      />
-                    </svg>
-                    {t("invites.stats.redeemed")}
-                  </p>
-                  <p className="text-2xl font-bold text-blue-500 mt-1">
-                    {
-                      invites.filter((inv) => inv.users && inv.users.length > 0)
-                        .length
-                    }
-                  </p>
-                </div>
-                <svg
-                  className="w-8 h-8 text-blue-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-                  />
-                </svg>
-              </div>
-            </div>
+            />
 
             <StatCard
               label={t("invites.stats.usedUp")}

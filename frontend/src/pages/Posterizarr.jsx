@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { api } from "../services/api";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 
 function formatBytes(bytes) {
   if (!bytes && bytes !== 0) return "—";
@@ -318,121 +319,55 @@ export default function Posterizarr() {
           {/* ── Stat Cards ── */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {/* Status */}
-            <div
-              className={`bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all ${
-                status.running
-                  ? "hover:border-green-500/50 hover:bg-green-500/10"
-                  : "hover:border-cyan-500/50 hover:bg-cyan-500/10"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    {status.running ? (
-                      <Play className="w-3 h-3 text-green-500" />
-                    ) : (
-                      <Pause className="w-3 h-3 text-cyan-500" />
-                    )}
-                    Status
-                  </p>
-                  <p
-                    className={`text-2xl font-bold truncate ${
-                      status.running ? "text-green-500" : "text-cyan-500"
-                    }`}
-                  >
-                    {status.running ? "Running" : "Idle"}
-                  </p>
-                </div>
-                {status.running ? (
-                  <Play className="w-8 h-8 text-green-500 shrink-0" />
-                ) : (
-                  <Pause className="w-8 h-8 text-cyan-500 shrink-0" />
-                )}
-              </div>
-            </div>
+            <StatCard
+              label="Status"
+              value={status.running ? "Running" : "Idle"}
+              icon={status.running ? Play : Pause}
+              color={status.running ? "green-500" : "cyan-500"}
+            />
 
             {/* Version */}
-            <div
-              className={`bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all ${
-                version.is_update_available
-                  ? "hover:border-yellow-500/50 hover:bg-yellow-500/10"
-                  : "hover:border-blue-500/50 hover:bg-blue-500/10"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    {version.is_update_available ? (
-                      <ArrowUpCircle className="w-3 h-3 text-yellow-500" />
-                    ) : (
-                      <CheckCircle className="w-3 h-3 text-blue-500" />
-                    )}
-                    Version
-                  </p>
-                  <p
-                    className={`text-2xl font-bold truncate ${
-                      version.is_update_available
-                        ? "text-yellow-500"
-                        : "text-blue-500"
-                    }`}
-                  >
-                    {version.local || "—"}
-                  </p>
-                  {version.is_update_available && (
-                    <p className="text-[10px] text-yellow-500 truncate">
-                      Update: {version.remote}
-                    </p>
-                  )}
-                </div>
-                {version.is_update_available ? (
-                  <ArrowUpCircle className="w-8 h-8 text-yellow-500 shrink-0" />
+            <StatCard
+              label={
+                version.is_update_available ? (
+                  <>Version · Update: {version.remote}</>
                 ) : (
-                  <CheckCircle className="w-8 h-8 text-blue-500 shrink-0" />
-                )}
-              </div>
-            </div>
+                  "Version"
+                )
+              }
+              value={version.local || "—"}
+              icon={version.is_update_available ? ArrowUpCircle : CheckCircle}
+              color={version.is_update_available ? "yellow-500" : "blue-500"}
+            />
 
             {/* Next Run */}
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-indigo-500/50 hover:bg-indigo-500/10">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Calendar className="w-3 h-3 text-indigo-500" />
-                    Next Run
-                  </p>
-                  <p className="text-2xl font-bold text-indigo-500 truncate">
-                    {formatTimestamp(
-                      schedulerStatus.next_run || scheduler?.next_run,
-                    )}
-                  </p>
-                </div>
-                <Calendar className="w-8 h-8 text-indigo-500 shrink-0" />
-              </div>
-            </div>
+            <StatCard
+              label="Next Run"
+              value={formatTimestamp(
+                schedulerStatus.next_run || scheduler?.next_run,
+              )}
+              icon={Calendar}
+              color="indigo-500"
+            />
 
             {/* Last Run */}
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-amber-500/50 hover:bg-amber-500/10">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Timer className="w-3 h-3 text-amber-500" />
-                    Last Run
-                  </p>
-                  <p className="text-2xl font-bold text-amber-500 truncate">
-                    {historyItems.length > 0
-                      ? formatTimestamp(historyItems[0]?.timestamp)
-                      : formatTimestamp(scheduler?.last_run)}
-                  </p>
-                  {historyItems.length > 0 &&
-                    historyItems[0]?.runtime_formatted && (
-                      <p className="text-[10px] text-theme-text-muted truncate">
-                        Duration: {historyItems[0].runtime_formatted}
-                      </p>
-                    )}
-                </div>
-                <Timer className="w-8 h-8 text-amber-500 shrink-0" />
-              </div>
-            </div>
+            <StatCard
+              label={
+                historyItems.length > 0 &&
+                historyItems[0]?.runtime_formatted ? (
+                  <>Last Run · {historyItems[0].runtime_formatted}</>
+                ) : (
+                  "Last Run"
+                )
+              }
+              value={
+                historyItems.length > 0
+                  ? formatTimestamp(historyItems[0]?.timestamp)
+                  : formatTimestamp(scheduler?.last_run)
+              }
+              icon={Timer}
+              color="amber-500"
+            />
           </div>
 
           {/* ── Runtime History ── */}

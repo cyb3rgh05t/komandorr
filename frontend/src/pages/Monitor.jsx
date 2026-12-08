@@ -23,6 +23,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../services/api";
 import { useToast } from "../context/ToastContext";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 
 export default function Monitor() {
   const { t } = useTranslation();
@@ -321,173 +322,86 @@ export default function Monitor() {
 
           {/* Stats Overview */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            <button
+            <StatCard
+              label={t("monitor.stats.total")}
+              value={stats.total}
+              icon={LayoutDashboard}
+              color="theme-primary"
+              valueClass="text-theme-text"
               onClick={() => setStatusFilter(null)}
-              className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all text-left hover:border-theme-primary hover:bg-theme-primary/10"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <LayoutDashboard className="w-3 h-3 text-theme-primary" />
-                    {t("monitor.stats.total")}
-                  </p>
-                  <p className="text-2xl font-bold text-theme-text">
-                    {stats.total}
-                  </p>
-                </div>
-                <LayoutDashboard className="w-8 h-8 text-theme-primary shrink-0" />
-              </div>
-            </button>
-
-            <button
+            />
+            <StatCard
+              label={t("monitor.stats.online")}
+              value={stats.online}
+              icon={CheckCircle2}
+              color="green-500"
+              active={statusFilter === "online"}
               onClick={() => setStatusFilter("online")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all text-left hover:bg-green-500/10 ${
-                statusFilter === "online"
-                  ? "border-green-500 ring-1 ring-green-500/20"
-                  : "border-theme hover:border-green-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-green-500" />
-                    {t("monitor.stats.online")}
-                  </p>
-                  <p className="text-2xl font-bold text-green-500">
-                    {stats.online}
-                  </p>
-                </div>
-                <CheckCircle2 className="w-8 h-8 text-green-500 shrink-0" />
-              </div>
-            </button>
-
-            <button
+            />
+            <StatCard
+              label={t("monitor.stats.offline")}
+              value={stats.offline}
+              icon={Power}
+              color="red-500"
+              active={statusFilter === "offline"}
               onClick={() => setStatusFilter("offline")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all text-left hover:bg-red-500/10 ${
-                statusFilter === "offline"
-                  ? "border-red-500 ring-1 ring-red-500/20"
-                  : "border-theme hover:border-red-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Power className="w-3 h-3 text-red-500" />
-                    {t("monitor.stats.offline")}
-                  </p>
-                  <p className="text-2xl font-bold text-red-500">
-                    {stats.offline}
-                  </p>
-                </div>
-                <Power className="w-8 h-8 text-red-500 shrink-0" />
-              </div>
-            </button>
-
-            <button
-              onClick={() => setStatusFilter("problem")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all text-left hover:bg-amber-500/10 ${
-                statusFilter === "problem"
-                  ? "border-amber-500 ring-1 ring-amber-500/20"
-                  : "border-theme hover:border-amber-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3 text-amber-500" />
-                    {t("monitor.stats.problem")}
-                  </p>
-                  <p className="text-[11px] text-theme-text-muted">
+            />
+            <StatCard
+              label={
+                <>
+                  {t("monitor.stats.problem")}
+                  <span className="block normal-case tracking-normal text-[11px] opacity-80">
                     {t("monitor.stats.slowLabel")}
-                  </p>
-                  <p className="text-2xl font-bold text-amber-500">
-                    {stats.problem}
-                  </p>
-                </div>
-                <AlertTriangle className="w-8 h-8 text-amber-500 shrink-0" />
-              </div>
-            </button>
-
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-blue-500/50 hover:bg-blue-500/10">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Zap className="w-3 h-3 text-blue-500" />
-                    {t("monitor.stats.avgResponse")}
-                  </p>
-                  <p className="text-2xl font-bold text-blue-500">
-                    {stats.avgResponseTime}
-                    <span className="text-sm text-blue-400 ml-1">
-                      {t("monitor.stats.ms")}
-                    </span>
-                  </p>
-                </div>
-                <Zap
-                  className="w-8 h-8 text-blue-500 shrink-0"
-                  strokeWidth={1.5}
-                />
-              </div>
-            </div>
+                  </span>
+                </>
+              }
+              value={stats.problem}
+              icon={AlertTriangle}
+              color="amber-500"
+              active={statusFilter === "problem"}
+              onClick={() => setStatusFilter("problem")}
+            />
+            <StatCard
+              label={t("monitor.stats.avgResponse")}
+              value={
+                <>
+                  {stats.avgResponseTime}
+                  <span className="text-sm text-blue-400 ml-1">
+                    {t("monitor.stats.ms")}
+                  </span>
+                </>
+              }
+              icon={Zap}
+              color="blue-500"
+            />
           </div>
 
           {/* Traffic Overview */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:border-blue-500/50 hover:bg-blue-500/10 transition-all">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <ArrowUp className="w-3 h-3 text-blue-500" />
-                    {t("traffic.page.stats.upload")}
-                  </p>
-                  <p className="text-xl font-bold text-blue-500">
-                    {formatBandwidth(totalBandwidthUp)}
-                  </p>
-                </div>
-                <ArrowUp className="w-7 h-7 text-blue-500 shrink-0" />
-              </div>
-            </div>
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:border-green-500/50 hover:bg-green-500/10 transition-all">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <ArrowDown className="w-3 h-3 text-green-500" />
-                    {t("traffic.page.stats.download")}
-                  </p>
-                  <p className="text-xl font-bold text-green-500">
-                    {formatBandwidth(totalBandwidthDown)}
-                  </p>
-                </div>
-                <ArrowDown className="w-7 h-7 text-green-500 shrink-0" />
-              </div>
-            </div>
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:border-orange-500/50 hover:bg-orange-500/10 transition-all">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <TrendingUp className="w-3 h-3 text-orange-500" />
-                    {t("traffic.page.stats.uploaded")}
-                  </p>
-                  <p className="text-xl font-bold text-orange-500">
-                    {formatTraffic(totalTrafficUp)}
-                  </p>
-                </div>
-                <TrendingUp className="w-7 h-7 text-orange-500 shrink-0" />
-              </div>
-            </div>
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:border-cyan-500/50 hover:bg-cyan-500/10 transition-all">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <TrendingUp className="w-3 h-3 text-cyan-500" />
-                    {t("traffic.page.stats.downloaded")}
-                  </p>
-                  <p className="text-xl font-bold text-cyan-500">
-                    {formatTraffic(totalTrafficDown)}
-                  </p>
-                </div>
-                <TrendingUp className="w-7 h-7 text-cyan-500 shrink-0" />
-              </div>
-            </div>
+            <StatCard
+              label={t("traffic.page.stats.upload")}
+              value={formatBandwidth(totalBandwidthUp)}
+              icon={ArrowUp}
+              color="blue-500"
+            />
+            <StatCard
+              label={t("traffic.page.stats.download")}
+              value={formatBandwidth(totalBandwidthDown)}
+              icon={ArrowDown}
+              color="green-500"
+            />
+            <StatCard
+              label={t("traffic.page.stats.uploaded")}
+              value={formatTraffic(totalTrafficUp)}
+              icon={TrendingUp}
+              color="orange-500"
+            />
+            <StatCard
+              label={t("traffic.page.stats.downloaded")}
+              value={formatTraffic(totalTrafficDown)}
+              icon={TrendingUp}
+              color="cyan-500"
+            />
           </div>
 
           {/* Group Tabs */}

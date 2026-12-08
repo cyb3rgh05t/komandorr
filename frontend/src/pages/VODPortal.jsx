@@ -33,6 +33,7 @@ import { api } from "../services/api";
 import { useToast } from "../context/ToastContext";
 import ConfirmDialog from "../components/ConfirmDialog";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 
 const CACHE_KEY = "overseerr_users_cache";
 const CACHE_TIMESTAMP_KEY = "overseerr_users_cache_timestamp";
@@ -512,77 +513,43 @@ export default function VODPortal() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-3">
-        {/* Total Users */}
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Users className="w-3 h-3 text-blue-500" />
-                {t("vodPortal.stats.totalUsers") || "Total Users"}
-              </p>
-              <p className="text-2xl font-bold text-blue-500 mt-1">
-                {usersLoading ? "..." : users.length}
-              </p>
-            </div>
-            <Users className="w-8 h-8 text-blue-500" />
-          </div>
-        </div>
-
-        {/* Admin Users */}
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Crown className="w-3 h-3 text-amber-500" />
-                {t("vodPortal.stats.adminUsers") || "Admin Users"}
-              </p>
-              <p className="text-2xl font-bold text-amber-500 mt-1">
-                {usersLoading
-                  ? "..."
-                  : users.filter(
-                      (u) => u.permissions && (u.permissions & 2) === 2,
-                    ).length}
-              </p>
-            </div>
-            <Crown className="w-8 h-8 text-amber-500" />
-          </div>
-        </div>
-
-        {/* Plex Users */}
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Server className="w-3 h-3 text-purple-500" />
-                {t("vodPortal.stats.plexUsers") || "Plex Users"}
-              </p>
-              <p className="text-2xl font-bold text-purple-500 mt-1">
-                {usersLoading
-                  ? "..."
-                  : users.filter((u) => u.plexToken || u.plexId).length}
-              </p>
-            </div>
-            <Server className="w-8 h-8 text-purple-500" />
-          </div>
-        </div>
-
-        {/* Local Users */}
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <UserCheck className="w-3 h-3 text-green-500" />
-                {t("vodPortal.stats.localUsers") || "Local Users"}
-              </p>
-              <p className="text-2xl font-bold text-green-500 mt-1">
-                {usersLoading
-                  ? "..."
-                  : users.filter((u) => !u.plexToken && !u.plexId).length}
-              </p>
-            </div>
-            <UserCheck className="w-8 h-8 text-green-500" />
-          </div>
-        </div>
+        <StatCard
+          label={t("vodPortal.stats.totalUsers") || "Total Users"}
+          value={usersLoading ? "..." : users.length}
+          icon={Users}
+          color="blue-500"
+        />
+        <StatCard
+          label={t("vodPortal.stats.adminUsers") || "Admin Users"}
+          value={
+            usersLoading
+              ? "..."
+              : users.filter((u) => u.permissions && (u.permissions & 2) === 2)
+                  .length
+          }
+          icon={Crown}
+          color="amber-500"
+        />
+        <StatCard
+          label={t("vodPortal.stats.plexUsers") || "Plex Users"}
+          value={
+            usersLoading
+              ? "..."
+              : users.filter((u) => u.plexToken || u.plexId).length
+          }
+          icon={Server}
+          color="purple-500"
+        />
+        <StatCard
+          label={t("vodPortal.stats.localUsers") || "Local Users"}
+          value={
+            usersLoading
+              ? "..."
+              : users.filter((u) => !u.plexToken && !u.plexId).length
+          }
+          icon={UserCheck}
+          color="green-500"
+        />
       </div>
 
       {/* Requests & Issues Stats (from /overseerr/dashboard) */}

@@ -26,6 +26,7 @@ import {
 } from "@/services/plexService";
 import { Link } from "react-router-dom";
 import PageHeader from "@/components/PageHeader";
+import StatCard from "@/components/StatCard";
 import { getPlexActivityCategory } from "../utils/plexActivities";
 
 const selectVisibleActivities = (activities) =>
@@ -733,153 +734,64 @@ export default function VODStreams() {
 
       {/* Stats Overview */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-4">
-        <div
+        <StatCard
           onClick={() => setActiveFilter("all")}
-          className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all cursor-pointer hover:border-theme-primary hover:bg-theme-primary/10"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Server className="w-3 h-3 text-theme-primary" />
-                {t("vodStreams.stats.total")}
-              </p>
-              <p className="text-2xl font-bold text-theme-text mt-1">
-                {streamActivities.length}
-              </p>
-            </div>
-            <Server className="w-8 h-8 text-theme-primary" />
-          </div>
-        </div>
-
-        <div
+          label={t("vodStreams.stats.total")}
+          value={streamActivities.length}
+          icon={Server}
+          color="theme-primary"
+          valueClass="text-theme-text"
+        />
+        <StatCard
           onClick={() => setActiveFilter("downloading")}
-          className={`bg-theme-card border rounded-lg p-4 shadow-sm hover:shadow-md transition-all cursor-pointer hover:bg-green-500/10 ${
-            activeFilter === "downloading"
-              ? "border-green-500 ring-2 ring-green-500/20"
-              : "border-theme hover:border-green-500/50"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Download className="w-3 h-3 text-green-500" />
-                {t("vodStreams.stats.downloading")}
-              </p>
-              <p className="text-2xl font-bold text-green-500 mt-1">
-                {
-                  streamActivities.filter(
-                    (a) => a.type === "download" || a.type === "media.download",
-                  ).length
-                }
-              </p>
-            </div>
-            <Download className="w-8 h-8 text-green-500" />
-          </div>
-        </div>
-
-        <div
+          active={activeFilter === "downloading"}
+          label={t("vodStreams.stats.downloading")}
+          value={
+            streamActivities.filter(
+              (a) => a.type === "download" || a.type === "media.download",
+            ).length
+          }
+          icon={Download}
+          color="green-500"
+        />
+        <StatCard
           onClick={() => setActiveFilter("paused")}
-          className={`bg-theme-card border rounded-lg p-4 shadow-sm hover:shadow-md transition-all cursor-pointer hover:bg-orange-500/10 ${
-            activeFilter === "paused"
-              ? "border-orange-500 ring-2 ring-orange-500/20"
-              : "border-theme hover:border-orange-500/50"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Pause className="w-3 h-3 text-orange-500" />
-                {t("vodStreams.stats.paused")}
-              </p>
-              <p className="text-2xl font-bold text-orange-500 mt-1">
-                {streamActivities.filter((a) => a.type === "pause").length}
-              </p>
-            </div>
-            <Pause className="w-8 h-8 text-orange-500" />
-          </div>
-        </div>
-
-        <div
+          active={activeFilter === "paused"}
+          label={t("vodStreams.stats.paused")}
+          value={streamActivities.filter((a) => a.type === "pause").length}
+          icon={Pause}
+          color="orange-500"
+        />
+        <StatCard
           onClick={() => setActiveFilter("transcoding")}
-          className={`bg-theme-card border rounded-lg p-4 shadow-sm hover:shadow-md transition-all cursor-pointer hover:bg-cyan-500/10 ${
-            activeFilter === "transcoding"
-              ? "border-cyan-500 ring-2 ring-cyan-500/20"
-              : "border-theme hover:border-cyan-500/50"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Video className="w-3 h-3 text-cyan-500" />
-                {t("vodStreams.stats.transcoding")}
-              </p>
-              <p className="text-2xl font-bold text-cyan-500 mt-1">
-                {streamActivities.filter((a) => a.type === "transcode").length}
-              </p>
-            </div>
-            <Video className="w-8 h-8 text-cyan-500" />
-          </div>
-        </div>
-
-        <div
+          active={activeFilter === "transcoding"}
+          label={t("vodStreams.stats.transcoding")}
+          value={streamActivities.filter((a) => a.type === "transcode").length}
+          icon={Video}
+          color="cyan-500"
+        />
+        <StatCard
           onClick={() => setActiveFilter("streaming")}
-          className={`bg-theme-card border rounded-lg p-4 shadow-sm hover:shadow-md transition-all cursor-pointer hover:bg-blue-500/10 ${
-            activeFilter === "streaming"
-              ? "border-blue-500 ring-2 ring-blue-500/20"
-              : "border-theme hover:border-blue-500/50"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Play className="w-3 h-3 text-blue-500" />
-                {t("vodStreams.stats.streaming")}
-              </p>
-              <p className="text-2xl font-bold text-blue-500 mt-1">
-                {streamActivities.filter((a) => a.type === "stream").length}
-              </p>
-            </div>
-            <Play className="w-8 h-8 text-blue-500" />
-          </div>
-        </div>
-
-        {/* Library Scans Stat Card */}
-        <div
-          className={`bg-theme-card border rounded-lg p-4 shadow-sm hover:shadow-md transition-all ${
-            scanActivities.length > 0
-              ? "border-purple-500/50 bg-purple-500/5"
-              : "border-theme"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <HardDrive className="w-3 h-3 text-purple-500" />
-                {t("vodStreams.stats.scanning", "Library Scans")}
-              </p>
-              <p className="text-2xl font-bold text-purple-500 mt-1">
-                {scanActivities.length}
-              </p>
-            </div>
-            <HardDrive
-              className={`w-8 h-8 text-purple-500 ${
-                scanActivities.length > 0 ? "animate-pulse" : ""
-              }`}
-            />
-          </div>
-        </div>
-
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between">
-            <div className="flex-1">
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Activity className="w-3 h-3 text-purple-500" />
-                {t("vodStreams.stats.peakConcurrent")}
-              </p>
-              <p className="text-2xl font-bold text-purple-500 mt-1">
-                {peakConcurrent}
-              </p>
-              <button
+          active={activeFilter === "streaming"}
+          label={t("vodStreams.stats.streaming")}
+          value={streamActivities.filter((a) => a.type === "stream").length}
+          icon={Play}
+          color="blue-500"
+        />
+        <StatCard
+          active={scanActivities.length > 0}
+          label={t("vodStreams.stats.scanning", "Library Scans")}
+          value={scanActivities.length}
+          icon={HardDrive}
+          color="purple-500"
+        />
+        <StatCard
+          label={
+            <>
+              {t("vodStreams.stats.peakConcurrent")}
+              <span
+                role="button"
+                tabIndex={0}
                 onClick={async () => {
                   try {
                     const result = await resetPeakConcurrent();
@@ -889,16 +801,18 @@ export default function VODStreams() {
                     console.error("Error resetting peak:", error);
                   }
                 }}
-                className="mt-2 text-xs text-theme-text-muted hover:text-purple-500 transition-colors flex items-center gap-1"
+                className="ml-2 inline-flex items-center gap-1 cursor-pointer hover:text-purple-500 transition-colors"
                 title={t("vodStreams.stats.resetPeak")}
               >
                 <RefreshCw size={10} />
                 {t("vodStreams.stats.resetPeak")}
-              </button>
-            </div>
-            <Activity className="w-8 h-8 text-purple-500" />
-          </div>
-        </div>
+              </span>
+            </>
+          }
+          value={peakConcurrent}
+          icon={Activity}
+          color="purple-500"
+        />
       </div>
 
       {/* Filter Tabs */}

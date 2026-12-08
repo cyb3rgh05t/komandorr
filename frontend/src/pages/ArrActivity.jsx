@@ -1117,70 +1117,42 @@ export default function ArrActivity() {
                     <div className="space-y-4">
                       {/* History Summary Cards */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-                        <div className="relative bg-theme-card border border-theme rounded-lg p-4 transition-all hover:shadow-md hover:bg-theme-primary/10 hover:border-theme-primary/50">
-                          <div className="flex items-center justify-between">
-                            <div className="text-left">
-                              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                                <History className="w-3 h-3 text-theme-primary" />
-                                {t("arrActivity.history.total", "Total")}
-                              </p>
-                              <p className="text-2xl font-bold text-theme-primary mt-1">
-                                {filteredRecords.length}
-                              </p>
-                              {filteredRecords.length !== totalRecords && (
-                                <p className="text-[10px] text-theme-text-muted/70">
-                                  of {totalRecords}
-                                </p>
-                              )}
-                            </div>
-                            <History className="w-8 h-8 text-theme-primary shrink-0" />
-                          </div>
-                        </div>
+                        <StatCard
+                          label={
+                            filteredRecords.length !== totalRecords ? (
+                              <>
+                                {t("arrActivity.history.total", "Total")} · of{" "}
+                                {totalRecords}
+                              </>
+                            ) : (
+                              t("arrActivity.history.total", "Total")
+                            )
+                          }
+                          value={filteredRecords.length}
+                          icon={History}
+                          color="theme-primary"
+                        />
 
-                        <div className="relative bg-theme-card border border-theme rounded-lg p-4 transition-all hover:shadow-md hover:bg-blue-500/10 hover:border-blue-500/50">
-                          <div className="flex items-center justify-between">
-                            <div className="text-left">
-                              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                                <FileDown className="w-3 h-3 text-blue-500" />
-                                {t("arrActivity.history.grabbed", "Grabbed")}
-                              </p>
-                              <p className="text-2xl font-bold text-blue-500 mt-1">
-                                {eventCounts.grabbed}
-                              </p>
-                            </div>
-                            <FileDown className="w-8 h-8 text-blue-500 shrink-0" />
-                          </div>
-                        </div>
+                        <StatCard
+                          label={t("arrActivity.history.grabbed", "Grabbed")}
+                          value={eventCounts.grabbed}
+                          icon={FileDown}
+                          color="blue-500"
+                        />
 
-                        <div className="relative bg-theme-card border border-theme rounded-lg p-4 transition-all hover:shadow-md hover:bg-green-500/10 hover:border-green-500/50">
-                          <div className="flex items-center justify-between">
-                            <div className="text-left">
-                              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                                <FolderUp className="w-3 h-3 text-green-500" />
-                                {t("arrActivity.history.imported", "Imported")}
-                              </p>
-                              <p className="text-2xl font-bold text-green-500 mt-1">
-                                {eventCounts.imported}
-                              </p>
-                            </div>
-                            <FolderUp className="w-8 h-8 text-green-500 shrink-0" />
-                          </div>
-                        </div>
+                        <StatCard
+                          label={t("arrActivity.history.imported", "Imported")}
+                          value={eventCounts.imported}
+                          icon={FolderUp}
+                          color="green-500"
+                        />
 
-                        <div className="relative bg-theme-card border border-theme rounded-lg p-4 transition-all hover:shadow-md hover:bg-red-500/10 hover:border-red-500/50">
-                          <div className="flex items-center justify-between">
-                            <div className="text-left">
-                              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                                <XCircle className="w-3 h-3 text-red-500" />
-                                {t("arrActivity.history.failed", "Failed")}
-                              </p>
-                              <p className="text-2xl font-bold text-red-500 mt-1">
-                                {eventCounts.failed}
-                              </p>
-                            </div>
-                            <XCircle className="w-8 h-8 text-red-500 shrink-0" />
-                          </div>
-                        </div>
+                        <StatCard
+                          label={t("arrActivity.history.failed", "Failed")}
+                          value={eventCounts.failed}
+                          icon={XCircle}
+                          color="red-500"
+                        />
                       </div>
 
                       {/* Instance Tabs */}

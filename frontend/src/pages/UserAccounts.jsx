@@ -9,8 +9,11 @@ import { useItemsPerPage } from "../utils/usePersistedState";
 import ConfirmDialog from "../components/ConfirmDialog";
 import InstanceTabs, { useInstanceTabs } from "../components/InstanceTabs";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 import {
   Users,
+  Server,
+  List,
   Trash2,
   Check,
   Mail,
@@ -614,249 +617,97 @@ const UserAccounts = () => {
       {/* Stats Cards */}
       {/* Row 1: 6 columns - Plex Server, Plex Users, Total Users, Redeemed Invites */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-3">
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <svg
-                  className="w-3 h-3 text-indigo-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"
-                  />
-                </svg>
-                {t("userAccounts.stats.plexServer")}
-              </p>
-              <p className="text-lg font-semibold text-indigo-500 mt-1 truncate">
-                {plexServerName}
-              </p>
-            </div>
-            <svg
-              className="w-8 h-8 text-indigo-500 flex-shrink-0"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"
-              />
-            </svg>
-          </div>
-        </div>
+        <StatCard
+          label={t("userAccounts.stats.plexServer")}
+          value={plexServerName}
+          icon={Server}
+          color="indigo-500"
+        />
 
         {/* Plex Users Card */}
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <svg
-                  className="w-3 h-3 text-purple-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                  />
-                </svg>
-                {t("invites.stats.plexUsers")}
-              </p>
-              <p className="text-2xl font-bold text-purple-500 mt-1">
-                {plexUsersCount}
-              </p>
-            </div>
-            <svg
-              className="w-8 h-8 text-purple-500"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-              />
-            </svg>
-          </div>
-        </div>
+        <StatCard
+          label={t("invites.stats.plexUsers")}
+          value={plexUsersCount}
+          icon={User}
+          color="purple-500"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Users className="w-3 h-3 text-blue-500" />
-                {t("userAccounts.stats.totalUsers")}
-              </p>
-              <p className="text-2xl font-bold text-blue-500 mt-1">
-                {allUsers.length}
-              </p>
-            </div>
-            <Users className="w-8 h-8 text-blue-500" />
-          </div>
-        </div>
+        <StatCard
+          label={t("userAccounts.stats.totalUsers")}
+          value={allUsers.length}
+          icon={Users}
+          color="blue-500"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Mail className="w-3 h-3 text-green-500" />
-                {t("userAccounts.stats.redeemedInvites")}
-              </p>
-              <p className="text-2xl font-bold text-green-500 mt-1">
-                {invites.filter((i) => i.users && i.users.length > 0).length}
-              </p>
-            </div>
-            <Mail className="w-8 h-8 text-green-500" />
-          </div>
-        </div>
+        <StatCard
+          label={t("userAccounts.stats.redeemedInvites")}
+          value={invites.filter((i) => i.users && i.users.length > 0).length}
+          icon={Mail}
+          color="green-500"
+        />
       </div>
 
       {/* Row 2: 3 columns - Movies, TV Shows, Episodes */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Film className="w-3 h-3 text-amber-500" />
-                {t("invites.stats.movies")}
-              </p>
-              <p className="text-2xl font-bold text-amber-500 mt-1">
-                {plexLiveStats.total_movies}
-              </p>
-            </div>
-            <Film className="w-8 h-8 text-amber-500" />
-          </div>
-        </div>
+        <StatCard
+          label={t("invites.stats.movies")}
+          value={plexLiveStats.total_movies}
+          icon={Film}
+          color="amber-500"
+          className="col-span-2 sm:col-span-1"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Tv className="w-3 h-3 text-indigo-500" />
-                {t("invites.stats.tvShows")}
-              </p>
-              <p className="text-2xl font-bold text-indigo-500 mt-1">
-                {plexLiveStats.total_tv_shows}
-              </p>
-            </div>
-            <Tv className="w-8 h-8 text-indigo-500" />
-          </div>
-        </div>
+        <StatCard
+          label={t("invites.stats.tvShows")}
+          value={plexLiveStats.total_tv_shows}
+          icon={Tv}
+          color="indigo-500"
+          className="col-span-2 sm:col-span-1"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <svg
-                  className="w-3 h-3 text-rose-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 6h16M4 10h16M4 14h16M4 18h16"
-                  />
-                </svg>
-                {t("invites.stats.episodes")}
-              </p>
-              <p className="text-2xl font-bold text-rose-500 mt-1">
-                {plexLiveStats.total_episodes}
-              </p>
-            </div>
-            <svg
-              className="w-8 h-8 text-rose-500"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 6h16M4 10h16M4 14h16M4 18h16"
-              />
-            </svg>
-          </div>
-        </div>
+        <StatCard
+          label={t("invites.stats.episodes")}
+          value={plexLiveStats.total_episodes}
+          icon={List}
+          color="pink-500"
+          className="col-span-2 sm:col-span-1"
+        />
       </div>
 
       {/* Row 3: 4 columns - Watch History Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all hover:border-theme-primary hover:bg-theme-primary/10 col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Eye className="w-3 h-3 text-theme-primary" />
-                {t("userHistory.totalViews", "Total Views")}
-              </p>
-              <p className="text-2xl font-bold text-theme-text mt-1">
-                {watchHistoryStats.totalViews}
-              </p>
-            </div>
-            <Eye className="w-8 h-8 text-theme-primary opacity-60" />
-          </div>
-        </div>
+        <StatCard
+          label={t("userHistory.totalViews", "Total Views")}
+          value={watchHistoryStats.totalViews}
+          icon={Eye}
+          color="theme-primary"
+          valueClass="text-theme-text"
+          className="col-span-2 sm:col-span-1"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all hover:border-blue-500/50 hover:bg-blue-500/10 col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Film className="w-3 h-3 text-blue-400" />
-                {t("userHistory.moviesWatched", "Movies Watched")}
-              </p>
-              <p className="text-2xl font-bold text-blue-400 mt-1">
-                {watchHistoryStats.totalMovies}
-              </p>
-            </div>
-            <Film className="w-8 h-8 text-blue-400 opacity-60" />
-          </div>
-        </div>
+        <StatCard
+          label={t("userHistory.moviesWatched", "Movies Watched")}
+          value={watchHistoryStats.totalMovies}
+          icon={Film}
+          color="blue-400"
+          className="col-span-2 sm:col-span-1"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all hover:border-purple-500/50 hover:bg-purple-500/10 col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Tv className="w-3 h-3 text-purple-400" />
-                {t("userHistory.episodesWatched", "Episodes Watched")}
-              </p>
-              <p className="text-2xl font-bold text-purple-400 mt-1">
-                {watchHistoryStats.totalEpisodes}
-              </p>
-            </div>
-            <Tv className="w-8 h-8 text-purple-400 opacity-60" />
-          </div>
-        </div>
+        <StatCard
+          label={t("userHistory.episodesWatched", "Episodes Watched")}
+          value={watchHistoryStats.totalEpisodes}
+          icon={Tv}
+          color="purple-400"
+          className="col-span-2 sm:col-span-1"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all hover:border-green-500/50 hover:bg-green-500/10 col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Clock className="w-3 h-3 text-green-400" />
-                {t("userHistory.watchTime", "Watch Time")}
-              </p>
-              <p className="text-2xl font-bold text-green-400 mt-1">
-                {formatWatchTime(watchHistoryStats.totalWatchTime)}
-              </p>
-            </div>
-            <Clock className="w-8 h-8 text-green-400 opacity-60" />
-          </div>
-        </div>
+        <StatCard
+          label={t("userHistory.watchTime", "Watch Time")}
+          value={formatWatchTime(watchHistoryStats.totalWatchTime)}
+          icon={Clock}
+          color="green-400"
+          className="col-span-2 sm:col-span-1"
+        />
       </div>
 
       {/* Users List */}

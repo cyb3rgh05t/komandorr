@@ -21,6 +21,7 @@ import {
 import { uploaderApi } from "../services/uploaderApi";
 import { useToast } from "../context/ToastContext";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 
 const formatSize = (valueBytes) => {
   if (!valueBytes || Number.isNaN(valueBytes)) return "0 B";
@@ -441,110 +442,63 @@ export default function Uploader() {
       ) : (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-            <div
-              className={`bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all text-left ${statusTone.bg}`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    {React.createElement(statusIcon, {
-                      className: `w-3 h-3 ${statusTone.color}`,
-                    })}
-                    {t("uploader.systemStatus", "System Status")}
-                  </p>
-                  <p className={`text-2xl font-bold ${statusTone.color}`}>
-                    {statusLabel}
-                  </p>
-                </div>
-                {React.createElement(statusIcon, {
-                  className: `w-8 h-8 ${statusTone.color} shrink-0`,
-                })}
-              </div>
-            </div>
+            <StatCard
+              label={t("uploader.systemStatus", "System Status")}
+              value={statusLabel}
+              icon={statusIcon}
+              color={statusTone.color.replace("text-", "")}
+              valueClass={statusTone.color}
+            />
 
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all text-left hover:border-orange-500/50 hover:bg-orange-500/10">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <HardDrive className="w-3 h-3 text-orange-500" />
-                    {t("uploader.storage", "Storage")}
-                  </p>
-                  <p className="text-2xl font-bold text-orange-500">
-                    {uploaderStatus?.storage ||
-                      t("uploader.unknown", "Unknown")}
-                  </p>
-                </div>
-                <HardDrive className="w-8 h-8 text-orange-500 shrink-0" />
-              </div>
-            </div>
+            <StatCard
+              label={t("uploader.storage", "Storage")}
+              value={uploaderStatus?.storage || t("uploader.unknown", "Unknown")}
+              icon={HardDrive}
+              color="orange-500"
+            />
 
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all text-left hover:border-cyan-500/50 hover:bg-cyan-500/10">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Gauge className="w-3 h-3 text-cyan-500" />
-                    {t("uploader.mini.rate")}
-                  </p>
-                  <p className="text-2xl font-bold text-cyan-500">
-                    {totalActiveSpeed.toFixed(2)}
-                    <span className="text-sm text-cyan-400 ml-1">MB/s</span>
-                  </p>
-                </div>
-                <Gauge className="w-8 h-8 text-cyan-500 shrink-0" />
-              </div>
-            </div>
+            <StatCard
+              label={t("uploader.mini.rate")}
+              value={
+                <>
+                  {totalActiveSpeed.toFixed(2)}
+                  <span className="text-sm ml-1">MB/s</span>
+                </>
+              }
+              icon={Gauge}
+              color="cyan-500"
+            />
 
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all text-left hover:border-blue-500/50 hover:bg-blue-500/10">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Upload className="w-3 h-3 text-blue-500" />
-                    {t("uploader.activeUploads")}
-                  </p>
-                  <p className="text-2xl font-bold text-blue-500">
-                    {inProgressJobs.length}
-                  </p>
-                </div>
-                <Upload className="w-8 h-8 text-blue-500 shrink-0" />
-              </div>
-            </div>
+            <StatCard
+              label={t("uploader.activeUploads")}
+              value={inProgressJobs.length}
+              icon={Upload}
+              color="blue-500"
+            />
 
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all text-left hover:border-purple-500/50 hover:bg-purple-500/10">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Activity className="w-3 h-3 text-purple-500" />
-                    {t("uploader.queue")}
-                  </p>
-                  <p className="text-2xl font-bold text-purple-500">
-                    {queueFiles.length}
-                  </p>
-                  <p className="text-[10px] text-theme-text-muted/70">
-                    {formatSize(queueTotalSize)}
-                  </p>
-                </div>
-                <Activity className="w-8 h-8 text-purple-500 shrink-0" />
-              </div>
-            </div>
+            <StatCard
+              label={
+                <>
+                  {t("uploader.queue")} · {formatSize(queueTotalSize)}
+                </>
+              }
+              value={queueFiles.length}
+              icon={Activity}
+              color="purple-500"
+            />
 
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all text-left hover:border-green-500/50 hover:bg-green-500/10">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <CheckCircle className="w-3 h-3 text-green-500" />
-                    {t("uploader.completed")}
-                  </p>
-                  <p className="text-2xl font-bold text-green-500">
-                    {totalCompleted}
-                  </p>
-                  <p className="text-[10px] text-theme-text-muted/70">
-                    {t("uploader.mini.completedToday")}:{" "}
-                    {completedToday?.count || 0}
-                  </p>
-                </div>
-                <CheckCircle className="w-8 h-8 text-green-500 shrink-0" />
-              </div>
-            </div>
+            <StatCard
+              label={
+                <>
+                  {t("uploader.completed")} ·{" "}
+                  {t("uploader.mini.completedToday")}:{" "}
+                  {completedToday?.count || 0}
+                </>
+              }
+              value={totalCompleted}
+              icon={CheckCircle}
+              color="green-500"
+            />
           </div>
 
           {(activeTab === "overview" || activeTab === "active") && (

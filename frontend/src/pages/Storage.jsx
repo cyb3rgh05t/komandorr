@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { api } from "../services/api";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 
 const STORAGE_CRITICAL_FREE_GB = 1024;
 const STORAGE_WARNING_FREE_GB = 10 * 1024;
@@ -815,157 +816,93 @@ const Storage = () => {
       {summary && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
           {/* Storage Raidz count (RAID + ZFS arrays) */}
-          <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-cyan-500/50 hover:bg-cyan-500/10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Disc3 className="w-3 h-3 text-cyan-500" />
-                  {t("storage.storageRaidz", "Storage Raidz")}
-                </p>
-                <p className="text-2xl font-bold text-cyan-500 mt-1">
-                  {zfsStats.total}
-                </p>
-              </div>
-              <Disc3 className="w-8 h-8 text-cyan-500/50" />
-            </div>
-          </div>
+          <StatCard
+            label={t("storage.storageRaidz", "Storage Raidz")}
+            value={zfsStats.total}
+            icon={Disc3}
+            color="cyan-500"
+          />
 
           {/* UnionFS paths count */}
-          <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-theme-primary hover:bg-theme-primary/10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <HardDrive className="w-3 h-3 text-theme-primary" />
-                  UnionFS Paths
-                </p>
-                <p className="text-2xl font-bold text-theme-text mt-1">
-                  {unionfsCount}
-                </p>
-              </div>
-              <HardDrive className="w-8 h-8 text-theme-primary/50" />
-            </div>
-          </div>
+          <StatCard
+            label="UnionFS Paths"
+            value={unionfsCount}
+            icon={HardDrive}
+            color="theme-primary"
+            valueClass="text-theme-text"
+          />
 
           {/* Total Capacity (UnionFS only) */}
-          <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-purple-500/50 hover:bg-purple-500/10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Database className="w-3 h-3 text-purple-500" />
-                  {t("storage.totalCapacity", "Capacity")}
-                </p>
-                <p className="text-2xl font-bold text-purple-500 mt-1">
-                  {formatStorageSize(unionfsStats.capacity)}
-                </p>
-              </div>
-              <Database className="w-8 h-8 text-purple-500/50" />
-            </div>
-          </div>
+          <StatCard
+            label={t("storage.totalCapacity", "Capacity")}
+            value={formatStorageSize(unionfsStats.capacity)}
+            icon={Database}
+            color="purple-500"
+          />
 
           {/* Total Used (UnionFS only) */}
-          <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-blue-500/50 hover:bg-blue-500/10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <HardDrive className="w-3 h-3 text-blue-500" />
-                  {t("storage.totalUsed", "Used")}
-                </p>
-                <p className="text-2xl font-bold text-blue-500 mt-1">
-                  {formatStorageSize(unionfsStats.used)}
-                </p>
-              </div>
-              <HardDrive className="w-8 h-8 text-blue-500/50" />
-            </div>
-          </div>
+          <StatCard
+            label={t("storage.totalUsed", "Used")}
+            value={formatStorageSize(unionfsStats.used)}
+            icon={HardDrive}
+            color="blue-500"
+          />
 
           {/* Total Free (UnionFS only) */}
-          <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-green-500/50 hover:bg-green-500/10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Activity className="w-3 h-3 text-green-500" />
-                  {t("storage.totalFree", "Free")}
-                </p>
-                <p className="text-2xl font-bold text-green-500 mt-1">
-                  {formatStorageSize(unionfsStats.free)}
-                </p>
-              </div>
-              <Activity className="w-8 h-8 text-green-500/50" />
-            </div>
-          </div>
+          <StatCard
+            label={t("storage.totalFree", "Free")}
+            value={formatStorageSize(unionfsStats.free)}
+            icon={Activity}
+            color="green-500"
+          />
 
           {/* RAID/ZFS Status */}
-          <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-yellow-500/50 hover:bg-yellow-500/10">
-            <div className="flex items-center justify-between">
-              <div className="w-full">
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Disc3 className="w-3 h-3 text-yellow-500" />
-                  {t("storage.raidStatus", "Arrays Status")}
-                </p>
-                <div className="mt-2 space-y-1.5">
-                  {/* mdadm RAID Arrays */}
-                  <div className="flex items-center gap-1.5 text-xs">
+          <StatCard
+            label={t("storage.raidStatus", "Arrays Status")}
+            icon={Disc3}
+            color="yellow-500"
+            valueClass="text-xs font-normal"
+            value={
+              <span className="flex flex-col gap-1.5 mt-1">
+                {[
+                  { name: "RAID", stats: raidStats },
+                  { name: "ZFS", stats: zfsStats },
+                ].map(({ name, stats }) => (
+                  <span
+                    key={name}
+                    className="flex items-center gap-1.5 text-xs"
+                  >
                     <span className="text-theme-text-muted min-w-[40px]">
-                      RAID:
+                      {name}:
                     </span>
-                    <div className="flex gap-1.5">
-                      {raidStats.total === 0 && (
+                    <span className="flex gap-1.5">
+                      {stats.total === 0 && (
                         <span className="text-theme-text-muted">-</span>
                       )}
-                      {raidStats.healthy > 0 && (
-                        <div className="bg-green-500/10 px-2 py-0.5 rounded text-green-400 font-medium flex items-center gap-1">
-                          <span>{raidStats.healthy}</span>
+                      {stats.healthy > 0 && (
+                        <span className="bg-green-500/10 px-2 py-0.5 rounded text-green-400 font-medium flex items-center gap-1">
+                          <span>{stats.healthy}</span>
                           <span>✓</span>
-                        </div>
+                        </span>
                       )}
-                      {raidStats.degraded > 0 && (
-                        <div className="bg-yellow-500/10 px-2 py-0.5 rounded text-yellow-400 font-medium flex items-center gap-1">
-                          <span>{raidStats.degraded}</span>
+                      {stats.degraded > 0 && (
+                        <span className="bg-yellow-500/10 px-2 py-0.5 rounded text-yellow-400 font-medium flex items-center gap-1">
+                          <span>{stats.degraded}</span>
                           <span>⚠</span>
-                        </div>
+                        </span>
                       )}
-                      {raidStats.failed > 0 && (
-                        <div className="bg-red-500/10 px-2 py-0.5 rounded text-red-400 font-medium flex items-center gap-1">
-                          <span>{raidStats.failed}</span>
+                      {stats.failed > 0 && (
+                        <span className="bg-red-500/10 px-2 py-0.5 rounded text-red-400 font-medium flex items-center gap-1">
+                          <span>{stats.failed}</span>
                           <span>✗</span>
-                        </div>
+                        </span>
                       )}
-                    </div>
-                  </div>
-                  {/* ZFS Pools */}
-                  <div className="flex items-center gap-1.5 text-xs">
-                    <span className="text-theme-text-muted min-w-[40px]">
-                      ZFS:
                     </span>
-                    <div className="flex gap-1.5">
-                      {zfsStats.total === 0 && (
-                        <span className="text-theme-text-muted">-</span>
-                      )}
-                      {zfsStats.healthy > 0 && (
-                        <div className="bg-green-500/10 px-2 py-0.5 rounded text-green-400 font-medium flex items-center gap-1">
-                          <span>{zfsStats.healthy}</span>
-                          <span>✓</span>
-                        </div>
-                      )}
-                      {zfsStats.degraded > 0 && (
-                        <div className="bg-yellow-500/10 px-2 py-0.5 rounded text-yellow-400 font-medium flex items-center gap-1">
-                          <span>{zfsStats.degraded}</span>
-                          <span>⚠</span>
-                        </div>
-                      )}
-                      {zfsStats.failed > 0 && (
-                        <div className="bg-red-500/10 px-2 py-0.5 rounded text-red-400 font-medium flex items-center gap-1">
-                          <span>{zfsStats.failed}</span>
-                          <span>✗</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <Disc3 className="w-8 h-8 text-yellow-500/50 flex-shrink-0" />
-            </div>
-          </div>
+                  </span>
+                ))}
+              </span>
+            }
+          />
         </div>
       )}
 

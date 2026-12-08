@@ -83,6 +83,51 @@ const STAT_COLORS = {
     hover: "hover:border-red-500/50 hover:bg-red-500/10",
     ring: "border-red-500/60 ring-1 ring-red-500/40",
   },
+  "cyan-500": {
+    text: "text-cyan-500",
+    hover: "hover:border-cyan-500/50 hover:bg-cyan-500/10",
+    ring: "border-cyan-500/60 ring-1 ring-cyan-500/40",
+  },
+  "indigo-500": {
+    text: "text-indigo-500",
+    hover: "hover:border-indigo-500/50 hover:bg-indigo-500/10",
+    ring: "border-indigo-500/60 ring-1 ring-indigo-500/40",
+  },
+  "indigo-400": {
+    text: "text-indigo-400",
+    hover: "hover:border-indigo-400/50 hover:bg-indigo-400/10",
+    ring: "border-indigo-400/60 ring-1 ring-indigo-400/40",
+  },
+  "yellow-500": {
+    text: "text-yellow-500",
+    hover: "hover:border-yellow-500/50 hover:bg-yellow-500/10",
+    ring: "border-yellow-500/60 ring-1 ring-yellow-500/40",
+  },
+  "blue-400": {
+    text: "text-blue-400",
+    hover: "hover:border-blue-400/50 hover:bg-blue-400/10",
+    ring: "border-blue-400/60 ring-1 ring-blue-400/40",
+  },
+  "green-400": {
+    text: "text-green-400",
+    hover: "hover:border-green-400/50 hover:bg-green-400/10",
+    ring: "border-green-400/60 ring-1 ring-green-400/40",
+  },
+  "red-400": {
+    text: "text-red-400",
+    hover: "hover:border-red-400/50 hover:bg-red-400/10",
+    ring: "border-red-400/60 ring-1 ring-red-400/40",
+  },
+  "orange-400": {
+    text: "text-orange-400",
+    hover: "hover:border-orange-400/50 hover:bg-orange-400/10",
+    ring: "border-orange-400/60 ring-1 ring-orange-400/40",
+  },
+  "pink-500": {
+    text: "text-pink-500",
+    hover: "hover:border-pink-500/50 hover:bg-pink-500/10",
+    ring: "border-pink-500/60 ring-1 ring-pink-500/40",
+  },
 };
 
 function StatCard({

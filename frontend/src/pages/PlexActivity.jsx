@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { api } from "@/services/api";
 import PageHeader from "@/components/PageHeader";
+import StatCard from "@/components/StatCard";
 
 const StateBadge = ({ state }) => {
   const { t } = useTranslation();
@@ -493,65 +494,31 @@ const PlexActivity = () => {
 
       {/* Stats Overview */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-4">
-        <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-theme-primary hover:bg-theme-primary/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Server className="w-3 h-3 text-theme-primary" />
-                {t("vodActivity.stats.totalSessions", "Total")}
-              </p>
-              <p className="text-2xl font-bold text-theme-text mt-1">
-                {totalSessions}
-              </p>
-            </div>
-            <Users className="w-8 h-8 text-theme-primary" />
-          </div>
-        </div>
-
-        <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-green-500/50 hover:bg-green-500/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Play className="w-3 h-3 text-green-500" />
-                {t("vodActivity.stats.playing", "Playing")}
-              </p>
-              <p className="text-2xl font-bold text-green-500 mt-1">
-                {playingSessions}
-              </p>
-            </div>
-            <Play className="w-8 h-8 text-green-500" />
-          </div>
-        </div>
-
-        <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-orange-500/50 hover:bg-orange-500/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Pause className="w-3 h-3 text-orange-500" />
-                {t("vodActivity.stats.paused", "Paused")}
-              </p>
-              <p className="text-2xl font-bold text-orange-500 mt-1">
-                {pausedSessions}
-              </p>
-            </div>
-            <Pause className="w-8 h-8 text-orange-500" />
-          </div>
-        </div>
-
-        <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-cyan-500/50 hover:bg-cyan-500/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Cpu className="w-3 h-3 text-cyan-500" />
-                {t("vodActivity.stats.transcoding", "Transcoding")}
-              </p>
-              <p className="text-2xl font-bold text-cyan-500 mt-1">
-                {transcodingSessions}
-              </p>
-            </div>
-            <Cpu className="w-8 h-8 text-cyan-500" />
-          </div>
-        </div>
+        <StatCard
+          label={t("vodActivity.stats.totalSessions", "Total")}
+          value={totalSessions}
+          icon={Users}
+          color="theme-primary"
+          valueClass="text-theme-text"
+        />
+        <StatCard
+          label={t("vodActivity.stats.playing", "Playing")}
+          value={playingSessions}
+          icon={Play}
+          color="green-500"
+        />
+        <StatCard
+          label={t("vodActivity.stats.paused", "Paused")}
+          value={pausedSessions}
+          icon={Pause}
+          color="orange-500"
+        />
+        <StatCard
+          label={t("vodActivity.stats.transcoding", "Transcoding")}
+          value={transcodingSessions}
+          icon={Cpu}
+          color="cyan-500"
+        />
       </div>
 
       {/* Error State */}

@@ -19,6 +19,7 @@ import ServiceCard from "../components/ServiceCard";
 import ServiceModal from "../components/ServiceModal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 import { useToast } from "../context/ToastContext";
 
 export default function Services() {
@@ -337,92 +338,45 @@ export default function Services() {
 
           {/* Stats Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-4">
-            <button
+            <StatCard
+              label={t("services.stats.total")}
+              value={stats.total}
+              icon={LayoutDashboard}
+              color="theme-primary"
+              valueClass="text-theme-text"
               onClick={() => setStatusFilter(null)}
-              className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all text-left hover:border-theme-primary hover:bg-theme-primary/10"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <LayoutDashboard className="w-3 h-3 text-theme-primary" />
-                    {t("services.stats.total")}
-                  </p>
-                  <p className="text-2xl font-bold text-theme-text">
-                    {stats.total}
-                  </p>
-                </div>
-                <LayoutDashboard className="w-8 h-8 text-theme-primary shrink-0" />
-              </div>
-            </button>
-
-            <button
+            />
+            <StatCard
+              label={t("services.stats.online")}
+              value={stats.online}
+              icon={CheckCircle2}
+              color="green-500"
+              active={statusFilter === "online"}
               onClick={() => setStatusFilter("online")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all text-left hover:bg-green-500/10 ${
-                statusFilter === "online"
-                  ? "border-green-500 ring-1 ring-green-500/20"
-                  : "border-theme hover:border-green-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-green-500" />
-                    {t("services.stats.online")}
-                  </p>
-                  <p className="text-2xl font-bold text-green-500">
-                    {stats.online}
-                  </p>
-                </div>
-                <CheckCircle2 className="w-8 h-8 text-green-500 shrink-0" />
-              </div>
-            </button>
-
-            <button
+            />
+            <StatCard
+              label={t("services.stats.offline")}
+              value={stats.offline}
+              icon={Power}
+              color="red-500"
+              active={statusFilter === "offline"}
               onClick={() => setStatusFilter("offline")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all text-left hover:bg-red-500/10 ${
-                statusFilter === "offline"
-                  ? "border-red-500 ring-1 ring-red-500/20"
-                  : "border-theme hover:border-red-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Power className="w-3 h-3 text-red-500" />
-                    {t("services.stats.offline")}
-                  </p>
-                  <p className="text-2xl font-bold text-red-500">
-                    {stats.offline}
-                  </p>
-                </div>
-                <Power className="w-8 h-8 text-red-500 shrink-0" />
-              </div>
-            </button>
-
-            <button
-              onClick={() => setStatusFilter("problem")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all text-left hover:bg-amber-500/10 ${
-                statusFilter === "problem"
-                  ? "border-amber-500 ring-1 ring-amber-500/20"
-                  : "border-theme hover:border-amber-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3 text-amber-500" />
-                    {t("services.stats.problem")}
-                  </p>
-                  <p className="text-[11px] text-theme-text-muted">
+            />
+            <StatCard
+              label={
+                <>
+                  {t("services.stats.problem")}
+                  <span className="block normal-case tracking-normal text-[11px] opacity-80">
                     {t("services.stats.slowResponse")}
-                  </p>
-                  <p className="text-2xl font-bold text-amber-500">
-                    {stats.problem}
-                  </p>
-                </div>
-                <AlertTriangle className="w-8 h-8 text-amber-500 shrink-0" />
-              </div>
-            </button>
+                  </span>
+                </>
+              }
+              value={stats.problem}
+              icon={AlertTriangle}
+              color="amber-500"
+              active={statusFilter === "problem"}
+              onClick={() => setStatusFilter("problem")}
+            />
           </div>
 
           {/* Group Tabs */}
