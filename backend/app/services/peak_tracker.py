@@ -1,14 +1,57 @@
 """
 Background Peak Tracker Service
 
-Periodically polls Plex activities and updates peak concurrent stream counts
-in the database, independent of any frontend/browser being open.
+Periodically polls the VOD panel's live connections and updates the peak
+concurrent stream counts in the database, independent of any frontend/browser
+being open.
 """
 
 import asyncio
-import httpx
 from datetime import datetime, timezone
 from app.utils.logger import logger
+
+
+def record_peak(count: int) -> None:
+    """Raise the all-time and daily peak if `count` exceeds the stored values."""
+    if count <= 0:
+        return
+
+    from app.database import db, PlexStatsDB, DailyPeakDB
+
+    db_session = db.get_session()
+    try:
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        updated = False
+
+        stats = db_session.query(PlexStatsDB).first()
+        if not stats:
+            stats = PlexStatsDB(peak_concurrent=count, last_updated=now)
+            db_session.add(stats)
+            updated = True
+        elif count > stats.peak_concurrent:
+            stats.peak_concurrent = count  # type: ignore
+            stats.last_updated = now  # type: ignore
+            updated = True
+
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        daily = db_session.query(DailyPeakDB).filter(DailyPeakDB.date == today).first()
+        if not daily:
+            daily = DailyPeakDB(date=today, peak_concurrent=count, updated_at=now)
+            db_session.add(daily)
+            updated = True
+        elif count > daily.peak_concurrent:
+            daily.peak_concurrent = count  # type: ignore
+            daily.updated_at = now  # type: ignore
+            updated = True
+
+        if updated:
+            db_session.commit()
+            from app.services.redis_cache import cache_delete
+
+            cache_delete("plex:stats")
+            logger.debug(f"Peak tracker: updated peaks (connections={count})")
+    finally:
+        db_session.close()
 
 
 class PeakTracker:
@@ -38,86 +81,18 @@ class PeakTracker:
         self.running = False
 
     async def _check_and_update_peak(self):
-        """Fetch current activity count from Plex and update peaks if needed"""
+        """Fetch the current live connection count from the panel and update peaks"""
+        from app.services import vod_panel
+
         try:
-            from app.api.plex import load_plex_config
-
-            config = load_plex_config()
-            if not config:
+            url, code, key = vod_panel.get_vodpanel_config()
+            if not vod_panel.is_configured(url, code, key):
                 return
 
-            url = config.get("url", "").rstrip("/")
-            token = config.get("token", "")
-            if not url or not token:
-                return
-
-            session_count = 0
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                headers = {"X-Plex-Token": token, "Accept": "application/json"}
-
-                # Count active sessions (streams) only, not backend activities
-                # Activities include transcode jobs, library scans, etc. which should not
-                # be counted as concurrent streams for peak tracking.
-                try:
-                    resp = await client.get(f"{url}/status/sessions", headers=headers)
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        sessions = data.get("MediaContainer", {}).get("Metadata", [])
-                        session_count = len(sessions)
-                except Exception as e:
-                    logger.debug(f"Peak tracker: error fetching /status/sessions: {e}")
-
-            if session_count == 0:
-                return
-
-            # Update peaks in DB
-            from app.database import db, PlexStatsDB, DailyPeakDB
-
-            db_session = db.get_session()
-            try:
-                now = datetime.now(timezone.utc).replace(tzinfo=None)
-                updated = False
-
-                # All-time peak
-                stats = db_session.query(PlexStatsDB).first()
-                if not stats:
-                    stats = PlexStatsDB(peak_concurrent=session_count, last_updated=now)
-                    db_session.add(stats)
-                    updated = True
-                elif session_count > stats.peak_concurrent:
-                    stats.peak_concurrent = session_count  # type: ignore
-                    stats.last_updated = now  # type: ignore
-                    updated = True
-
-                # Daily peak
-                today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-                daily = (
-                    db_session.query(DailyPeakDB)
-                    .filter(DailyPeakDB.date == today)
-                    .first()
-                )
-                if not daily:
-                    daily = DailyPeakDB(
-                        date=today, peak_concurrent=session_count, updated_at=now
-                    )
-                    db_session.add(daily)
-                    updated = True
-                elif session_count > daily.peak_concurrent:
-                    daily.peak_concurrent = session_count  # type: ignore
-                    daily.updated_at = now  # type: ignore
-                    updated = True
-
-                if updated:
-                    db_session.commit()
-                    from app.services.redis_cache import cache_delete
-
-                    cache_delete("plex:stats")
-                    logger.debug(
-                        f"Peak tracker: updated peaks (sessions={session_count})"
-                    )
-            finally:
-                db_session.close()
-
+            connections = await vod_panel.get_live_connections_cached()
+            record_peak(len(connections))
+        except vod_panel.VodPanelError as e:
+            logger.debug(f"Peak tracker: panel request failed: {e}")
         except Exception as e:
             logger.warning(f"Peak tracker error: {e}")
 

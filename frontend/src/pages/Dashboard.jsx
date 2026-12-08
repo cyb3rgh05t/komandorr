@@ -30,7 +30,6 @@ import {
 import PageHeader from "@/components/PageHeader";
 import { useToast } from "@/context/ToastContext";
 import { api } from "@/services/api";
-import { fetchPlexActivities } from "@/services/plexService";
 import { uploaderApi } from "@/services/uploaderApi";
 import { arrActivityApi } from "@/services/arrActivityApi";
 import DashboardTrafficCards from "@/components/DashboardTrafficCards";
@@ -74,15 +73,6 @@ export default function Dashboard() {
     queryKey: ["traffic"],
     queryFn: () => api.getTrafficSummary(),
     staleTime: Infinity,
-    placeholderData: (previousData) => previousData,
-  });
-
-  // Use React Query for Plex activities
-  const { data: plexActivities = [], isFetching: plexFetching } = useQuery({
-    queryKey: ["plexActivities"],
-    queryFn: () => fetchPlexActivities(),
-    staleTime: 5000,
-    refetchInterval: 5000,
     placeholderData: (previousData) => previousData,
   });
 
@@ -420,7 +410,6 @@ export default function Dashboard() {
       const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
       return lastCheck > fiveMinutesAgo;
     }).length,
-    activeStreams: plexActivities.length,
     uploadSpeed: trafficData?.total_bandwidth_up || 0,
     downloadSpeed: trafficData?.total_bandwidth_down || 0,
     totalUploaded: trafficData?.total_traffic_up || 0,

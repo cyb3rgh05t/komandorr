@@ -888,53 +888,6 @@ async def get_plex_activities(instance_id: Optional[str] = Query(None)):
 
             logger.info(f"Total activities retrieved: {len(activities)}")
 
-            # Auto-track daily peak from activity count
-            # For VODSync: count all activities (background jobs + streams)
-            activity_count = len(activities)
-            if activity_count > 0:
-                try:
-                    peak_session = db.get_session()
-                    try:
-                        # Update all-time peak
-                        stats = peak_session.query(PlexStatsDB).first()
-                        if not stats:
-                            stats = PlexStatsDB(
-                                peak_concurrent=activity_count,
-                                last_updated=datetime.now(timezone.utc).replace(
-                                    tzinfo=None
-                                ),
-                            )
-                            peak_session.add(stats)
-                        elif activity_count > stats.peak_concurrent:
-                            stats.peak_concurrent = activity_count  # type: ignore
-                            stats.last_updated = datetime.now(timezone.utc).replace(tzinfo=None)  # type: ignore
-
-                        # Update daily peak
-                        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-                        daily = (
-                            peak_session.query(DailyPeakDB)
-                            .filter(DailyPeakDB.date == today)
-                            .first()
-                        )
-                        if not daily:
-                            daily = DailyPeakDB(
-                                date=today,
-                                peak_concurrent=activity_count,
-                                updated_at=datetime.now(timezone.utc).replace(
-                                    tzinfo=None
-                                ),
-                            )
-                            peak_session.add(daily)
-                        elif activity_count > daily.peak_concurrent:
-                            daily.peak_concurrent = activity_count  # type: ignore
-                            daily.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)  # type: ignore
-
-                        peak_session.commit()
-                    finally:
-                        peak_session.close()
-                except Exception as peak_err:
-                    logger.warning(f"Failed to update daily peak: {peak_err}")
-
             # Build response
             response = {
                 "error": False,

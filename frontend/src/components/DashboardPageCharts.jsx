@@ -39,6 +39,7 @@ import {
 import { api } from "@/services/api";
 import { uploaderApi } from "@/services/uploaderApi";
 import { arrActivityApi } from "@/services/arrActivityApi";
+import { fetchVodConnections } from "@/services/vodPanelService";
 
 /* -------------------------------------------------------------------------- */
 /*  Shared chart helpers (custom SVG, project convention)                     */
@@ -3005,7 +3006,7 @@ function VodSyncCard() {
 
   const { data: stats, dataUpdatedAt: statsUpdatedAt } = useQuery({
     queryKey: ["dash-vodsync-stats"],
-    queryFn: () => api.get("/plex/stats"),
+    queryFn: () => api.get("/vodpanel/stats"),
     refetchInterval: 30000,
     staleTime: 15000,
   });
@@ -3023,7 +3024,7 @@ function VodSyncCard() {
     staleTime: 30000,
   });
 
-  // Live sessions filtered to the VOD-Sync Plex instance (plex_sync.instance_id)
+  // VOD Sync reads live connections from the VOD panel (vod_panel settings)
   const { data: settingsData } = useQuery({
     queryKey: ["dash-vodsync-settings"],
     queryFn: async () => {
@@ -3036,32 +3037,24 @@ function VodSyncCard() {
     staleTime: 60000,
     refetchInterval: 60000,
   });
-  const syncInstanceId = settingsData?.plex_sync?.instance_id || null;
+  const vodPanel = settingsData?.vod_panel;
+  const configured =
+    !!vodPanel?.url && !!vodPanel?.access_code && !!vodPanel?.api_key;
+  const syncEnabled = settingsData?.plex_sync?.enabled !== false;
 
-  const { data: sessionsData } = useQuery({
-    queryKey: ["dash-vodsync-activities", syncInstanceId || "default"],
-    queryFn: async () => {
-      try {
-        const qs = syncInstanceId
-          ? `?instance_id=${encodeURIComponent(syncInstanceId)}`
-          : "";
-        return await api.get(`/downloads${qs}`);
-      } catch {
-        return { activities: [] };
-      }
-    },
-    refetchInterval: 5000,
-    staleTime: 3000,
+  const { data: liveCount } = useQuery({
+    queryKey: ["vodConnections"],
+    queryFn: () => fetchVodConnections(),
+    select: (data) => data?.connections?.length || 0,
+    refetchInterval: 10000,
+    staleTime: 5000,
+    retry: false,
+    enabled: configured && syncEnabled,
+    placeholderData: (previousData) => previousData,
   });
-  const vodActivities = Array.isArray(sessionsData?.activities)
-    ? sessionsData.activities
-    : [];
-  const activeStreams = vodActivities.length;
+  const activeStreams = liveCount || 0;
 
-  const movies = Number(stats?.total_movies ?? 0) || 0;
-  const shows = Number(stats?.total_tv_shows ?? 0) || 0;
   const allTimePeak = Number(stats?.peak_concurrent ?? 0) || 0;
-  const configured = !!stats?.token_configured;
 
   const peakRows = Array.isArray(peaks?.daily_peaks)
     ? peaks.daily_peaks
@@ -3091,9 +3084,8 @@ function VodSyncCard() {
     ? new Date(statsUpdatedAt).toLocaleString()
     : "—";
 
-  const total = movies + shows;
-
-  if (settingsData?.plex_sync?.enabled === false) return null;
+  // Hide the card when VOD Sync is disabled or no panel is configured
+  if (settingsData && (!syncEnabled || !configured)) return null;
 
   return (
     <ChartCard

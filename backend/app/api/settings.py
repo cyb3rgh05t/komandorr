@@ -43,6 +43,12 @@ class PlexSyncSettings(BaseModel):
     enabled: bool = True
 
 
+class VodPanelSettings(BaseModel):
+    url: str = ""
+    access_code: str = ""
+    api_key: str = ""
+
+
 class OverseerrSettings(BaseModel):
     url: str
     api_key: str
@@ -136,6 +142,7 @@ class SettingsResponse(BaseModel):
     api: APISettings
     plex: Optional[PlexSettings] = None
     plex_sync: Optional[PlexSyncSettings] = None
+    vod_panel: Optional[VodPanelSettings] = None
     overseerr: Optional[OverseerrSettings] = None
     uploader: Optional[UploaderSettings] = None
     webplayer: Optional[WebplayerSettings] = None
@@ -153,6 +160,7 @@ class SettingsUpdate(BaseModel):
     api: Optional[APISettings] = None
     plex: Optional[PlexSettings] = None
     plex_sync: Optional[PlexSyncSettings] = None
+    vod_panel: Optional[VodPanelSettings] = None
     overseerr: Optional[OverseerrSettings] = None
     uploader: Optional[UploaderSettings] = None
     webplayer: Optional[WebplayerSettings] = None
@@ -243,6 +251,18 @@ async def get_settings(username: str = Depends(require_auth)):
     plex_sync_settings = PlexSyncSettings(
         instance_id=plex_sync_config.get("instance_id", ""),
         enabled=plex_sync_config.get("enabled", True),
+    )
+
+    # Get VOD Panel (Nimbus Admin API) settings
+    vod_panel_config = config_data.get("vod_panel", {})
+    vod_panel_settings = VodPanelSettings(
+        url=vod_panel_config.get("url", getattr(settings, "VODPANEL_URL", "")),
+        access_code=vod_panel_config.get(
+            "access_code", getattr(settings, "VODPANEL_ACCESS_CODE", "")
+        ),
+        api_key=vod_panel_config.get(
+            "api_key", getattr(settings, "VODPANEL_API_KEY", "")
+        ),
     )
 
     # Get VoDWisharr settings from config or defaults
@@ -438,6 +458,7 @@ async def get_settings(username: str = Depends(require_auth)):
         api=api_settings,
         plex=plex_settings,
         plex_sync=plex_sync_settings,
+        vod_panel=vod_panel_settings,
         overseerr=overseerr_settings,
         uploader=uploader_settings,
         webplayer=webplayer_settings,
@@ -531,6 +552,21 @@ async def update_settings(
             f"Updated Plex VOD Sync instance_id: {updates.plex_sync.instance_id}, "
             f"enabled: {updates.plex_sync.enabled}"
         )
+
+    # Update VOD Panel (Nimbus Admin API) settings
+    if updates.vod_panel is not None:
+        vod_url = updates.vod_panel.url.strip().rstrip("/")
+        vod_code = updates.vod_panel.access_code.strip().strip("/")
+        vod_key = updates.vod_panel.api_key.strip()
+        config_data["vod_panel"] = {
+            "url": vod_url,
+            "access_code": vod_code,
+            "api_key": vod_key,
+        }
+        settings.VODPANEL_URL = vod_url
+        settings.VODPANEL_ACCESS_CODE = vod_code
+        settings.VODPANEL_API_KEY = vod_key
+        logger.debug(f"Updated VOD Panel url to: {vod_url}")
 
     # Update VoDWisharr settings
     if updates.overseerr:

@@ -18,7 +18,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { api } from "@/services/api";
-import { getPlexStats } from "@/services/plexService";
+import { getVodPeakStats } from "@/services/vodPanelService";
 
 // --- Time Range Options ---
 const TIME_RANGES = [
@@ -1431,8 +1431,8 @@ export default function VODStreamsHistory() {
   });
 
   const { data: plexStats, isFetching: statsFetching } = useQuery({
-    queryKey: ["plex-stats"],
-    queryFn: () => getPlexStats(),
+    queryKey: ["vodPeak"],
+    queryFn: () => getVodPeakStats(),
     staleTime: 10000,
     refetchInterval: 15000,
     refetchOnMount: "always",

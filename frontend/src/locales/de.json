@@ -501,7 +501,7 @@
   "vodStreams": {
     "title": "Sync-Aktivitäten",
     "description": "Überwachen Sie Ihre Plex-Download- und Sync-Aktivitäten",
-    "searchPlaceholder": "Aktivitäten durchsuchen...",
+    "searchPlaceholder": "Streams durchsuchen...",
     "addStream": "Stream hinzufügen",
     "addFirstStream": "Ersten Stream hinzufügen",
     "noStreams": "Keine VoD-Streams",
@@ -510,12 +510,31 @@
     "active": "Aktiv",
     "refreshing": "Aktualisieren...",
     "autoRefresh": "Auto-Aktualisierung in {{seconds}}s",
-    "loadError": "Fehler beim Laden der Plex-Aktivitäten",
+    "loadError": "Fehler beim Laden der Streams",
     "noActivities": "Keine aktiven Downloads",
     "noActivitiesDescription": "Es gibt derzeit keine aktiven Downloads oder Sync-Aktivitäten",
     "showing": "Zeige {{from}} bis {{to}} von {{total}} Aktivitäten",
     "live": "LIVE",
+    "noPanel": {
+      "title": "VOD-Panel ist nicht konfiguriert",
+      "description": "Gib URL, Zugangscode und API-Key des VOD-Panels in den Einstellungen ein, um Live-Streams zu überwachen."
+    },
+    "noActiveStreams": "Keine aktiven Streams",
+    "noActiveStreamsDescription": "Aktuell schaut niemand auf dem VOD-Panel",
+    "noFilterStreams": "Keine {{type}}-Streams",
+    "noFilterStreamsDescription": "In dieser Kategorie gibt es momentan keine aktiven Streams",
+    "liveStreams": {
+      "title": "Live-Streams"
+    },
+    "type": {
+      "live": "Live",
+      "movie": "Film",
+      "series": "Serie"
+    },
     "filter": {
+      "live": "Live-TV",
+      "movie": "Filme",
+      "series": "Serien",
       "all": "Alle",
       "downloading": "Wird heruntergeladen",
       "paused": "Pausiert",
@@ -523,7 +542,11 @@
       "streaming": "Wird gestreamt"
     },
     "stats": {
-      "total": "Gesamt",
+      "total": "Streams gesamt",
+      "liveTv": "Live-TV",
+      "movies": "Filme",
+      "series": "Serien",
+      "uniqueUsers": "Einzelne Nutzer",
       "downloading": "Download läuft",
       "paused": "Pausiert",
       "transcoding": "Transkodierung",
@@ -555,10 +578,17 @@
       "description": "Konfigurieren Sie Ihren Plex-Server in den Einstellungen, um Sync-Aktivitäten zu überwachen.",
       "goToSettings": "Zu den Einstellungen"
     },
-    "noMatching": "Keine passenden Aktivitäten",
-    "noMatchingDescription": "Keine Aktivitäten gefunden für",
+    "noMatching": "Keine passenden Streams",
+    "noMatchingDescription": "Keine Streams gefunden für",
     "clearSearch": "Suche löschen",
     "table": {
+      "user": "Benutzer",
+      "stream": "Stream",
+      "ip": "IP",
+      "server": "Server",
+      "format": "Format",
+      "duration": "Dauer",
+      "userAgent": "User-Agent",
       "media": "Medien",
       "title": "Titel",
       "status": "Status",
@@ -569,6 +599,7 @@
       "to": "bis",
       "of": "von",
       "activities": "Aktivitäten",
+      "streams": "Streams",
       "previous": "Vorherige Seite",
       "next": "Nächste Seite"
     },

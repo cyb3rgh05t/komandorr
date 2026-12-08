@@ -567,7 +567,7 @@
   "vodStreams": {
     "title": "Sync Activities",
     "description": "Monitor your Plex download and sync activities",
-    "searchPlaceholder": "Search activities...",
+    "searchPlaceholder": "Search streams...",
     "addStream": "Add Stream",
     "addFirstStream": "Add Your First Stream",
     "noStreams": "No VoD Streams Yet",
@@ -576,12 +576,31 @@
     "active": "Active",
     "refreshing": "Refreshing...",
     "autoRefresh": "Auto-refresh in {{seconds}}s",
-    "loadError": "Failed to load Plex activities",
+    "loadError": "Failed to load streams",
     "noActivities": "No Active Downloads",
     "noActivitiesDescription": "There are no active downloads or sync activities at this time",
     "showing": "Showing {{from}} to {{to}} of {{total}} activities",
     "live": "LIVE",
+    "noPanel": {
+      "title": "VOD panel is not configured",
+      "description": "Enter the VOD panel URL, access code and API key in the settings to monitor live streams."
+    },
+    "noActiveStreams": "No Active Streams",
+    "noActiveStreamsDescription": "Nobody is watching on the VOD panel right now",
+    "noFilterStreams": "No {{type}} streams",
+    "noFilterStreamsDescription": "There are no active streams in this category at the moment",
+    "liveStreams": {
+      "title": "Live Streams"
+    },
+    "type": {
+      "live": "Live",
+      "movie": "Movie",
+      "series": "Series"
+    },
     "filter": {
+      "live": "Live TV",
+      "movie": "Movies",
+      "series": "Series",
       "all": "All",
       "downloading": "Downloading",
       "paused": "Paused",
@@ -589,7 +608,11 @@
       "streaming": "Streaming"
     },
     "stats": {
-      "total": "Total",
+      "total": "Total Streams",
+      "liveTv": "Live TV",
+      "movies": "Movies",
+      "series": "Series",
+      "uniqueUsers": "Unique Users",
       "downloading": "Downloading",
       "paused": "Paused",
       "transcoding": "Transcoding",
@@ -621,10 +644,17 @@
       "description": "Configure your Plex server in Settings to start monitoring sync activities.",
       "goToSettings": "Go to Settings"
     },
-    "noMatching": "No matching activities",
-    "noMatchingDescription": "No activities found matching",
+    "noMatching": "No matching streams",
+    "noMatchingDescription": "No streams found matching",
     "clearSearch": "Clear Search",
     "table": {
+      "user": "User",
+      "stream": "Stream",
+      "ip": "IP",
+      "server": "Server",
+      "format": "Format",
+      "duration": "Duration",
+      "userAgent": "User Agent",
       "media": "Media",
       "title": "Title",
       "status": "Status",
@@ -635,6 +665,7 @@
       "to": "to",
       "of": "of",
       "activities": "activities",
+      "streams": "streams",
       "previous": "Previous page",
       "next": "Next page"
     },

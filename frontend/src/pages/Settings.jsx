@@ -30,6 +30,7 @@ import {
   Webhook,
   FolderOpen,
   Tv2,
+  RefreshCw,
 } from "lucide-react";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -59,9 +60,17 @@ export default function Settings() {
   const [showPlexKeys, setShowPlexKeys] = useState({});
   const [plexTestStatus, setPlexTestStatus] = useState({});
 
-  // Plex VOD Sync state
+  // VOD Sync (VOD panel / Nimbus Admin API) state
+  // plex_sync.instance_id is no longer edited here but still picks the default
+  // Plex instance for the Plex module, so it is carried through unchanged.
   const [plexSyncInstanceId, setPlexSyncInstanceId] = useState("");
   const [plexSyncEnabled, setPlexSyncEnabled] = useState(true);
+  const [vodPanelUrl, setVodPanelUrl] = useState("");
+  const [vodPanelCode, setVodPanelCode] = useState("");
+  const [vodPanelKey, setVodPanelKey] = useState("");
+  const [showVodPanelKey, setShowVodPanelKey] = useState(false);
+  const [vodPanelTestStatus, setVodPanelTestStatus] = useState(null);
+  const [vodPanelTestError, setVodPanelTestError] = useState("");
 
   // General settings state
   const [logLevel, setLogLevel] = useState("INFO");
@@ -360,6 +369,9 @@ export default function Settings() {
       setPlexInstances(data.plex?.instances || []);
       setPlexSyncInstanceId(data.plex_sync?.instance_id || "");
       setPlexSyncEnabled(data.plex_sync?.enabled !== false);
+      setVodPanelUrl(data.vod_panel?.url || "");
+      setVodPanelCode(data.vod_panel?.access_code || "");
+      setVodPanelKey(data.vod_panel?.api_key || "");
       if (data.overseerr) {
         setOverseerrUrl(data.overseerr.url || "");
         setOverseerrApiKey(data.overseerr.api_key || "");
@@ -909,6 +921,11 @@ export default function Settings() {
           instance_id: plexSyncInstanceIdRef.current || "",
           enabled: plexSyncEnabledRef.current,
         },
+        vod_panel: {
+          url: vodPanelUrl,
+          access_code: vodPanelCode,
+          api_key: vodPanelKey,
+        },
         overseerr: {
           url: overseerrUrl,
           api_key: overseerrApiKey,
@@ -1022,6 +1039,8 @@ export default function Settings() {
       queryClient.invalidateQueries({ queryKey: ["plex-sessions"] });
       queryClient.invalidateQueries({ queryKey: ["plex-config"] });
       queryClient.invalidateQueries({ queryKey: ["settings-plex-sync"] });
+      queryClient.invalidateQueries({ queryKey: ["settings-vod-panel"] });
+      queryClient.invalidateQueries({ queryKey: ["vodConnections"] });
       queryClient.invalidateQueries({ queryKey: ["dash-vodsync-settings"] });
       queryClient.invalidateQueries({ queryKey: ["posterizarr-instances"] });
       queryClient.invalidateQueries({ queryKey: ["nfs-instances"] });
@@ -1976,7 +1995,7 @@ export default function Settings() {
             </div>
           )}
 
-          {/* Plex VOD Sync Configuration */}
+          {/* VOD Sync (VOD panel) Configuration */}
           {activeTab === "plex_sync" && (
             <div>
               <div className="flex items-center gap-3 mb-4">
@@ -1985,16 +2004,18 @@ export default function Settings() {
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold text-theme-text">
-                    Plex VOD Sync
+                    {t("settings.vodSync.title", "VOD Sync")}
                   </h3>
                   <p className="text-sm text-theme-muted">
-                    Select which Plex instance to use for VoD Plex-Sync
-                    monitoring
+                    {t(
+                      "settings.vodSync.description",
+                      "Live streams are read from the VOD panel (Admin API) instead of Plex",
+                    )}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between p-4 mb-4 bg-theme-hover backdrop-blur-sm border border-theme rounded-lg hover:border-theme-primary/30 transition-colors">
+              <div className="flex items-center justify-between p-4 mb-4 bg-theme-hover border border-theme rounded-lg hover:border-theme-primary/30 transition-colors">
                 <div>
                   <h3 className="font-medium text-theme-text mb-1">
                     {t("settings.plexSyncEnabled", "Enable VoD Plex-Sync")}
@@ -2024,73 +2045,164 @@ export default function Settings() {
                 </button>
               </div>
 
-              {plexInstances.length === 0 ? (
-                <div className="bg-theme-card border border-theme rounded-xl p-8 text-center">
-                  <Server className="w-10 h-10 text-theme-muted mx-auto mb-3 opacity-30" />
-                  <p className="text-theme-muted text-sm mb-3">
-                    No Plex instances configured yet
+              <div className="bg-theme-card border border-theme rounded-xl p-4 sm:p-6 space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-theme-text mb-2">
+                    {t("settings.vodSync.url", "Panel URL")}
+                  </label>
+                  <input
+                    type="url"
+                    value={vodPanelUrl}
+                    onChange={(e) => {
+                      setVodPanelUrl(e.target.value);
+                      setVodPanelTestStatus(null);
+                      setPendingChanges(true);
+                    }}
+                    className="w-full px-4 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
+                    placeholder="https://panel.example.com"
+                  />
+                  <p className="mt-2 text-xs text-theme-muted">
+                    {t(
+                      "settings.vodSync.urlHelp",
+                      "Public domain (and port) of the panel",
+                    )}
                   </p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-theme-text mb-2">
+                    {t("settings.vodSync.accessCode", "Admin API access code")}
+                  </label>
+                  <input
+                    type="text"
+                    value={vodPanelCode}
+                    onChange={(e) => {
+                      setVodPanelCode(e.target.value);
+                      setVodPanelTestStatus(null);
+                      setPendingChanges(true);
+                    }}
+                    className="w-full px-4 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
+                    placeholder="abc123"
+                  />
+                  <p className="mt-2 text-xs text-theme-muted">
+                    {t(
+                      "settings.vodSync.accessCodeHelp",
+                      "Security > Access codes, type Admin API",
+                    )}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-theme-text mb-2">
+                    {t("settings.vodSync.apiKey", "Admin API key")}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showVodPanelKey ? "text" : "password"}
+                      value={vodPanelKey}
+                      onChange={(e) => {
+                        setVodPanelKey(e.target.value);
+                        setVodPanelTestStatus(null);
+                        setPendingChanges(true);
+                      }}
+                      className="w-full px-4 py-2 pr-10 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
+                      placeholder="••••••••"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowVodPanelKey(!showVodPanelKey)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-primary transition-colors"
+                    >
+                      {showVodPanelKey ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                  <p className="mt-2 text-xs text-theme-muted">
+                    {t(
+                      "settings.vodSync.apiKeyHelp",
+                      "Profile > API access of an admin user",
+                    )}
+                  </p>
+                </div>
+
+                <div className="flex gap-3">
                   <button
                     type="button"
-                    onClick={() => handleTabSwitch("plex")}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-theme-primary hover:bg-theme-primary/80 text-black rounded-lg text-sm font-semibold transition-all"
+                    onClick={async () => {
+                      setVodPanelTestStatus("loading");
+                      setVodPanelTestError("");
+                      try {
+                        const result = await api.post(
+                          "/vodpanel/test-connection",
+                          {
+                            url: vodPanelUrl,
+                            access_code: vodPanelCode,
+                            api_key: vodPanelKey,
+                          },
+                        );
+                        if (result?.connected) {
+                          setVodPanelTestStatus("ok");
+                          toast.success(
+                            t(
+                              "settings.vodSync.connected",
+                              "VOD panel connection successful",
+                            ),
+                          );
+                        } else {
+                          setVodPanelTestStatus("fail");
+                          setVodPanelTestError(result?.error || "");
+                        }
+                      } catch (e) {
+                        setVodPanelTestStatus("fail");
+                        setVodPanelTestError(e.message || "");
+                      }
+                    }}
+                    disabled={
+                      vodPanelTestStatus === "loading" ||
+                      !vodPanelUrl ||
+                      !vodPanelCode ||
+                      !vodPanelKey
+                    }
+                    className={`flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                      vodPanelTestStatus === "ok"
+                        ? "!bg-emerald-500/15 !text-emerald-400 !border-emerald-500/30"
+                        : vodPanelTestStatus === "fail"
+                          ? "!bg-red-500/15 !text-red-400 !border-red-500/30"
+                          : ""
+                    }`}
                   >
-                    Configure Plex Instances
+                    {vodPanelTestStatus === "loading" ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        {t("webplayer.testing", "Testing...")}
+                      </>
+                    ) : vodPanelTestStatus === "ok" ? (
+                      <>
+                        <CheckCircle size={16} />
+                        {t("webplayer.connectionOk", "Connected")}
+                      </>
+                    ) : (
+                      t("webplayer.testConnection", "Test Connection")
+                    )}
                   </button>
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  {plexInstances.map((inst) => {
-                    const isSelected = plexSyncInstanceId === inst.id;
-                    return (
-                      <button
-                        key={inst.id}
-                        type="button"
-                        onClick={() => {
-                          setPlexSyncInstanceId(inst.id);
-                          setPendingChanges(true);
-                        }}
-                        className={`w-full group bg-theme-card border rounded-xl p-4 sm:p-5 shadow-lg transition-all duration-300 relative overflow-hidden text-left ${
-                          isSelected
-                            ? "border-theme-primary ring-2 ring-theme-primary/30"
-                            : "border-theme hover:border-theme-primary/50"
-                        }`}
-                      >
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-theme-primary/5 to-transparent rounded-full blur-2xl -mr-16 -mt-16 group-hover:from-theme-primary/10 transition-all duration-300" />
-                        <div className="relative flex items-center gap-3">
-                          <div
-                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                              isSelected
-                                ? "border-theme-primary bg-theme-primary"
-                                : "border-theme-border"
-                            }`}
-                          >
-                            {isSelected && (
-                              <CheckCircle size={14} className="text-black" />
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <Server className="w-4 h-4 text-theme-primary" />
-                              <span className="font-semibold text-theme-text">
-                                {inst.name || inst.server_name || inst.id}
-                              </span>
-                              {plexTestStatus[inst.id] === "ok" && (
-                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                                  Connected
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-theme-muted mt-1 truncate">
-                              {inst.url}
-                            </p>
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+
+                {vodPanelTestStatus === "fail" && (
+                  <div className="flex items-start gap-2 text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg p-3">
+                    <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                    <p>
+                      {vodPanelTestError ||
+                        t(
+                          "settings.vodSync.failed",
+                          "Panel not reachable. Check URL, access code and API key.",
+                        )}
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

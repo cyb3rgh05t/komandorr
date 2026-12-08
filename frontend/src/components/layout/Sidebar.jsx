@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../services/api";
 import { uploaderApi } from "../../services/uploaderApi";
-import { getPlexActivityCategory } from "../../utils/plexActivities";
+import { fetchVodConnections } from "../../services/vodPanelService";
 import {
   LayoutDashboard,
   Settings,
@@ -95,8 +95,7 @@ export default function Sidebar() {
   });
   const plexInstances = plexInstancesData?.instances || [];
 
-  // VOD Plex-Sync uses a single configured instance (plex_sync.instance_id),
-  // unlike the Plex tab badge which aggregates across all instances.
+  // VOD Sync reads live connections from the VOD panel (vod_panel settings).
   const { data: settingsData } = useQuery({
     queryKey: ["settings-plex-sync"],
     queryFn: async () => {
@@ -110,7 +109,6 @@ export default function Sidebar() {
     refetchInterval: 60000,
     placeholderData: (previousData) => previousData,
   });
-  const plexSyncInstanceId = settingsData?.plex_sync?.instance_id || "";
   const plexSyncEnabled = settingsData?.plex_sync?.enabled !== false;
   const hasSettingsPayload =
     !!settingsData && Object.keys(settingsData).length > 0;
@@ -175,34 +173,24 @@ export default function Sidebar() {
     ?.toLowerCase()
     .includes("not configured");
 
-  // Fetch Plex activities for the VOD Sync instance only (matches the Live
-  // page), so the badge doesn't include streams from unrelated Plex instances.
-  const { data: plexActivityAgg } = useQuery({
-    queryKey: ["plex-activities-sidebar", plexSyncInstanceId],
-    queryFn: async () => {
-      try {
-        const url = plexSyncInstanceId
-          ? `/plex/activities?instance_id=${encodeURIComponent(plexSyncInstanceId)}`
-          : "/plex/activities";
-        const response = await api.get(url);
-        return {
-          count: Array.isArray(response?.activities)
-            ? response.activities.filter(
-                (activity) => getPlexActivityCategory(activity) === "stream",
-              ).length
-            : 0,
-        };
-      } catch {
-        return { count: 0 };
-      }
-    },
+  // Live connection count of the VOD panel (VOD Sync badge). Shares its cache
+  // key with the VOD Sync Live page.
+  const vodPanelConfigured =
+    !!settingsData?.vod_panel?.url &&
+    !!settingsData?.vod_panel?.access_code &&
+    !!settingsData?.vod_panel?.api_key;
+  const { data: vodConnectionCount } = useQuery({
+    queryKey: ["vodConnections"],
+    queryFn: () => fetchVodConnections(),
+    select: (data) => data?.connections?.length || 0,
     refetchInterval: 10000,
     staleTime: 5000,
-    enabled: plexSyncEnabled,
+    retry: false,
+    enabled: plexSyncEnabled && vodPanelConfigured,
     placeholderData: (previousData) => previousData,
   });
 
-  const plexActivityInstanceCount = plexActivityAgg?.count || 0;
+  const plexActivityInstanceCount = vodConnectionCount || 0;
 
   // Fetch arr-activity queue for Downloads badges
   const { data: arrQueueData = {} } = useQuery({
@@ -651,7 +639,10 @@ export default function Sidebar() {
   );
   const showPlex = shouldShowConfiguredFeature(hasConfigList("plex.instances"));
   const showVodPlexSync = shouldShowConfiguredFeature(
-    hasTextConfig("plex_sync.instance_id") && plexSyncEnabled,
+    hasTextConfig("vod_panel.url") &&
+      hasTextConfig("vod_panel.access_code") &&
+      hasTextConfig("vod_panel.api_key") &&
+      plexSyncEnabled,
   );
   const showVodPortal = shouldShowConfiguredFeature(
     hasTextConfig("overseerr.url") || hasTextConfig("overseerr.api_key"),

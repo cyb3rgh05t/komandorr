@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     WEBPLAYER_USERNAME: str = ""
     WEBPLAYER_PASSWORD: str = ""
 
+    # VOD Panel (Nimbus Admin API) used for VOD Sync live connections
+    VODPANEL_URL: str = ""
+    VODPANEL_ACCESS_CODE: str = ""
+    VODPANEL_API_KEY: str = ""
+
     # VPN Proxy Manager Configuration (multi-instance)
     VPN_PROXY_URL: str = ""
     VPN_PROXY_API_KEY: str = ""
@@ -161,6 +166,15 @@ class Settings(BaseSettings):
             )
             self.WEBPLAYER_PASSWORD = webplayer_config.get(
                 "password", self.WEBPLAYER_PASSWORD
+            )
+        if "vod_panel" in config_data:
+            vod_panel_config = config_data["vod_panel"]
+            self.VODPANEL_URL = vod_panel_config.get("url", self.VODPANEL_URL)
+            self.VODPANEL_ACCESS_CODE = vod_panel_config.get(
+                "access_code", self.VODPANEL_ACCESS_CODE
+            )
+            self.VODPANEL_API_KEY = vod_panel_config.get(
+                "api_key", self.VODPANEL_API_KEY
             )
         if "vpn_proxy" in config_data:
             vpn_proxy_config = config_data["vpn_proxy"]
