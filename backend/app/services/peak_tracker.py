@@ -2,8 +2,8 @@
 Background Peak Tracker Service
 
 Periodically polls the VOD panel's live connections and updates the peak
-concurrent stream counts in the database, independent of any frontend/browser
-being open.
+concurrent VOD stream counts (movies + series, no live TV) in the database,
+independent of any frontend/browser being open.
 """
 
 import asyncio
@@ -90,7 +90,7 @@ class PeakTracker:
                 return
 
             connections = await vod_panel.get_live_connections_cached()
-            record_peak(len(connections))
+            record_peak(vod_panel.count_vod(connections))
         except vod_panel.VodPanelError as e:
             logger.debug(f"Peak tracker: panel request failed: {e}")
         except Exception as e:

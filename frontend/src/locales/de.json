@@ -188,6 +188,7 @@
       "lastFetch": "Letzte Datenabfrage",
       "notConfigured": "Nicht konfiguriert",
       "liveStreams": "Live-Streams",
+      "vodStreams": "VOD-Streams",
       "now": "jetzt",
       "highestPeak": "Höchster Peak",
       "allTime": "insgesamt",

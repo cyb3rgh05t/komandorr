@@ -3045,7 +3045,11 @@ function VodSyncCard() {
   const { data: liveCount } = useQuery({
     queryKey: ["vodConnections"],
     queryFn: () => fetchVodConnections(),
-    select: (data) => data?.connections?.length || 0,
+    // Only on-demand streams (movies + series), like the stored peak
+    select: (data) =>
+      (data?.connections || []).filter(
+        (c) => c.stream_type === "movie" || c.stream_type === "series",
+      ).length,
     refetchInterval: 10000,
     staleTime: 5000,
     retry: false,
@@ -3116,7 +3120,7 @@ function VodSyncCard() {
           />
           <div className="text-center min-w-0">
             <p className="text-xs uppercase tracking-wide text-theme-text-muted leading-tight">
-              {t("dashboard.charts.liveStreams", "Live Streams")}
+              {t("dashboard.charts.vodStreams", "VOD Streams")}
             </p>
             <p className="text-xs text-theme-text-muted">
               {t("dashboard.charts.now", "now")}

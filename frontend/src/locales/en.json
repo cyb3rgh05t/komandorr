@@ -214,6 +214,7 @@
       "lastFetch": "Last data fetch",
       "notConfigured": "Not configured",
       "liveStreams": "Live Streams",
+      "vodStreams": "VOD Streams",
       "now": "now",
       "highestPeak": "Highest Peak",
       "allTime": "all-time",

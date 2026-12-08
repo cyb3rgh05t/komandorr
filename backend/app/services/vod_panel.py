@@ -7,6 +7,7 @@ the first available value from a list of likely key names and keeps the raw row.
 """
 
 import asyncio
+import re
 import time
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -23,6 +24,11 @@ CACHE_TTL_SECONDS = 4.0
 
 class VodPanelError(Exception):
     """Raised when the panel is unreachable or answers unexpectedly."""
+
+
+def count_vod(connections: list[dict]) -> int:
+    """Concurrent on-demand streams (movies + series). Live TV is not counted."""
+    return sum(1 for c in connections if c.get("stream_type") in ("movie", "series"))
 
 
 def get_vodpanel_config() -> tuple[str, str, str]:
@@ -66,6 +72,41 @@ def _to_unix(value: Any) -> Optional[int]:
     return None
 
 
+_LIVE_TYPES = {"live", "1", "created", "created_live", "3", "radio", "4", "channel"}
+_MOVIE_TYPES = {"movie", "movies", "vod", "2"}
+_SERIES_TYPES = {"series", "episode", "episodes", "5"}
+_LIVE_FORMATS = {"ts", "mpegts", "m3u8", "hls", "rtmp"}
+_VOD_FORMATS = {"vod", "mp4", "mkv", "avi", "mov", "mpg", "mpeg", "m4v", "webm"}
+_EPISODE_RE = re.compile(r"\bS\d{1,3}\s?E\d{1,3}\b|\bStaffel\s?\d+|\bSeason\s?\d+", re.I)
+
+
+def classify_stream(
+    type_value: Any, container: Any, title: Any
+) -> Optional[str]:
+    """Return "live", "movie" or "series".
+
+    The panel does not document the row fields, so the type is resolved from a
+    type field when it holds a known value, else from the delivery format
+    (TS/HLS = live, VOD/MP4/... = on demand) and an episode marker in the title.
+    """
+    raw = str(type_value).strip().lower() if type_value is not None else ""
+    if raw in _SERIES_TYPES:
+        return "series"
+    if raw in _MOVIE_TYPES:
+        return "series" if title and _EPISODE_RE.search(str(title)) else "movie"
+    if raw in _LIVE_TYPES:
+        return "live"
+
+    fmt = str(container).strip().lower() if container is not None else ""
+    if fmt in _LIVE_FORMATS:
+        return "live"
+    if fmt in _VOD_FORMATS:
+        return "series" if title and _EPISODE_RE.search(str(title)) else "movie"
+    if title and _EPISODE_RE.search(str(title)):
+        return "series"
+    return None
+
+
 def normalize_connection(row: dict, index: int) -> dict:
     started = _to_unix(
         _first(
@@ -90,31 +131,35 @@ def normalize_connection(row: dict, index: int) -> dict:
     if duration_seconds is None and started and started <= now:
         duration_seconds = now - started
 
-    stream_type = _first(row, ("stream_type", "type", "media_type"))
+    stream_type = _first(
+        row, ("stream_type", "type", "media_type", "stream_type_id", "streams_type")
+    )
+    title = _first(
+        row,
+        (
+            "stream_display_name",
+            "stream_name",
+            "title",
+            "name",
+            "channel",
+            "stream",
+            "movie",
+        ),
+    )
+    container = _first(row, ("container", "format", "output"))
     return {
         "id": str(
             _first(row, ("activity_id", "uuid", "id", "connection_id"))
             or f"conn-{index}"
         ),
         "user": _first(row, ("username", "user", "user_name", "line", "login")),
-        "title": _first(
-            row,
-            (
-                "stream_display_name",
-                "stream_name",
-                "title",
-                "name",
-                "channel",
-                "stream",
-                "movie",
-            ),
-        ),
-        "stream_type": str(stream_type).lower() if stream_type else None,
+        "title": title,
+        "stream_type": classify_stream(stream_type, container, title),
         "ip": _first(row, ("user_ip", "ip", "client_ip", "remote_addr")),
         "country": _first(row, ("geoip_country_code", "country_code", "country")),
         "isp": _first(row, ("isp", "geoip_isp")),
         "server": _first(row, ("server_name", "server", "server_id")),
-        "container": _first(row, ("container", "format", "output")),
+        "container": container,
         "user_agent": _first(row, ("user_agent", "ua", "device", "player")),
         "started_at": started,
         "duration_seconds": duration_seconds,

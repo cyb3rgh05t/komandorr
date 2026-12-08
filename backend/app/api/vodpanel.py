@@ -61,7 +61,7 @@ async def get_connections(username: str = Depends(require_auth)):
         }
 
     try:
-        record_peak(len(connections))
+        record_peak(vod_panel.count_vod(connections))
     except Exception as e:
         logger.warning(f"Failed to update peak: {e}")
 
