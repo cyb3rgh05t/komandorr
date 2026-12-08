@@ -54,11 +54,6 @@ class Settings(BaseSettings):
     # Uploader Configuration
     UPLOADER_BASE_URL: str = ""
 
-    # StreamNet Webplayer Admin Dashboard Configuration
-    WEBPLAYER_BASE_URL: str = ""
-    WEBPLAYER_USERNAME: str = ""
-    WEBPLAYER_PASSWORD: str = ""
-
     # VOD Panel (Nimbus Admin API) used for VOD Sync live connections
     VODPANEL_URL: str = ""
     VODPANEL_ACCESS_CODE: str = ""
@@ -155,17 +150,6 @@ class Settings(BaseSettings):
             uploader_config = config_data["uploader"]
             self.UPLOADER_BASE_URL = uploader_config.get(
                 "base_url", self.UPLOADER_BASE_URL
-            )
-        if "webplayer" in config_data:
-            webplayer_config = config_data["webplayer"]
-            self.WEBPLAYER_BASE_URL = webplayer_config.get(
-                "base_url", self.WEBPLAYER_BASE_URL
-            )
-            self.WEBPLAYER_USERNAME = webplayer_config.get(
-                "username", self.WEBPLAYER_USERNAME
-            )
-            self.WEBPLAYER_PASSWORD = webplayer_config.get(
-                "password", self.WEBPLAYER_PASSWORD
             )
         if "vod_panel" in config_data:
             vod_panel_config = config_data["vod_panel"]

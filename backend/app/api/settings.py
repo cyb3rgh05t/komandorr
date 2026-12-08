@@ -59,12 +59,6 @@ class UploaderSettings(BaseModel):
     base_url: str
 
 
-class WebplayerSettings(BaseModel):
-    base_url: str
-    username: str
-    password: str
-
-
 class VpnProxyInstance(BaseModel):
     id: str
     name: str
@@ -123,19 +117,6 @@ class ArrSettings(BaseModel):
     instances: list[ArrInstance] = []
 
 
-class ExternalApp(BaseModel):
-    id: str
-    name: str
-    url: str
-    icon: str = ""  # lucide icon name or URL to image
-    group: str = ""  # optional group name for categorization
-
-
-class ExternalAppsSettings(BaseModel):
-    apps: list[ExternalApp] = []
-    group_order: list[str] = []
-
-
 class SettingsResponse(BaseModel):
     logging: LoggingSettings
     general: GeneralSettings
@@ -145,13 +126,11 @@ class SettingsResponse(BaseModel):
     vod_panel: Optional[VodPanelSettings] = None
     overseerr: Optional[OverseerrSettings] = None
     uploader: Optional[UploaderSettings] = None
-    webplayer: Optional[WebplayerSettings] = None
     vpn_proxy: Optional[VpnProxySettings] = None
     posterizarr: Optional[PosterizarrSettings] = None
     nfs_mount: Optional[NfsMountSettings] = None
     autoscan: Optional[AutoscanSettings] = None
     arr: Optional[ArrSettings] = None
-    external_apps: Optional[ExternalAppsSettings] = None
 
 
 class SettingsUpdate(BaseModel):
@@ -163,13 +142,11 @@ class SettingsUpdate(BaseModel):
     vod_panel: Optional[VodPanelSettings] = None
     overseerr: Optional[OverseerrSettings] = None
     uploader: Optional[UploaderSettings] = None
-    webplayer: Optional[WebplayerSettings] = None
     vpn_proxy: Optional[VpnProxySettings] = None
     posterizarr: Optional[PosterizarrSettings] = None
     nfs_mount: Optional[NfsMountSettings] = None
     autoscan: Optional[AutoscanSettings] = None
     arr: Optional[ArrSettings] = None
-    external_apps: Optional[ExternalAppsSettings] = None
 
 
 def get_config_path():
@@ -283,20 +260,6 @@ async def get_settings(username: str = Depends(require_auth)):
         base_url=uploader_config.get(
             "base_url", getattr(settings, "UPLOADER_BASE_URL", "")
         )
-    )
-
-    # Get Webplayer settings from config or fallback to runtime/env
-    webplayer_config = config_data.get("webplayer", {})
-    webplayer_settings = WebplayerSettings(
-        base_url=webplayer_config.get(
-            "base_url", getattr(settings, "WEBPLAYER_BASE_URL", "")
-        ),
-        username=webplayer_config.get(
-            "username", getattr(settings, "WEBPLAYER_USERNAME", "")
-        ),
-        password=webplayer_config.get(
-            "password", getattr(settings, "WEBPLAYER_PASSWORD", "")
-        ),
     )
 
     # Get VPN Proxy Manager settings from config or defaults (multi-instance with backward compat)
@@ -445,13 +408,6 @@ async def get_settings(username: str = Depends(require_auth)):
             except Exception:
                 pass
 
-    # Get external apps settings from config
-    external_apps_config = config_data.get("external_apps", {})
-    external_apps_settings = ExternalAppsSettings(
-        apps=[ExternalApp(**app) for app in external_apps_config.get("apps", [])],
-        group_order=external_apps_config.get("group_order", []),
-    )
-
     return SettingsResponse(
         logging=logging_settings,
         general=general_settings,
@@ -461,13 +417,11 @@ async def get_settings(username: str = Depends(require_auth)):
         vod_panel=vod_panel_settings,
         overseerr=overseerr_settings,
         uploader=uploader_settings,
-        webplayer=webplayer_settings,
         vpn_proxy=vpn_proxy_settings,
         posterizarr=posterizarr_settings,
         nfs_mount=nfs_mount_settings,
         autoscan=autoscan_settings,
         arr=arr_settings,
-        external_apps=external_apps_settings,
     )
 
 
@@ -588,18 +542,6 @@ async def update_settings(
         # Update runtime settings
         settings.UPLOADER_BASE_URL = updates.uploader.base_url
         logger.debug(f"Updated Uploader base_url to: {updates.uploader.base_url}")
-
-    # Update Webplayer settings
-    if updates.webplayer is not None:
-        config_data["webplayer"] = {
-            "base_url": updates.webplayer.base_url,
-            "username": updates.webplayer.username,
-            "password": updates.webplayer.password,
-        }
-        settings.WEBPLAYER_BASE_URL = updates.webplayer.base_url
-        settings.WEBPLAYER_USERNAME = updates.webplayer.username
-        settings.WEBPLAYER_PASSWORD = updates.webplayer.password
-        logger.debug(f"Updated Webplayer base_url to: {updates.webplayer.base_url}")
 
     # Update VPN Proxy Manager settings (multi-instance)
     if updates.vpn_proxy is not None:
@@ -743,23 +685,6 @@ async def update_settings(
             except Exception:
                 pass
         logger.debug(f"Updated arr instances: {len(updates.arr.instances)} instances")
-
-    # Update External Apps settings
-    if updates.external_apps is not None:
-        config_data["external_apps"] = {
-            "apps": [
-                {
-                    "id": app.id,
-                    "name": app.name,
-                    "url": app.url,
-                    "icon": app.icon,
-                    "group": app.group,
-                }
-                for app in updates.external_apps.apps
-            ],
-            "group_order": updates.external_apps.group_order or [],
-        }
-        logger.debug(f"Updated external apps: {len(updates.external_apps.apps)} apps")
 
     # Save to config.json
     logger.debug("Calling save_config...")

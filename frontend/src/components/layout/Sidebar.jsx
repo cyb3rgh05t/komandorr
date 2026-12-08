@@ -33,7 +33,6 @@ import {
   Shield,
   Palette,
   History,
-  AppWindow,
   Disc3,
 } from "lucide-react";
 import VersionBadge from "../VersionBadge";
@@ -593,41 +592,6 @@ export default function Sidebar() {
     return count;
   }, [autoscanStatus, autoscanDashboard]);
 
-  // Fetch Webplayer status and stats for active sessions badge
-  const { data: webplayerStatus } = useQuery({
-    queryKey: ["webplayer-status-sidebar"],
-    queryFn: async () => {
-      try {
-        return await api.get("/webplayer/status");
-      } catch {
-        return null;
-      }
-    },
-    staleTime: 15000,
-    refetchInterval: 30000,
-    retry: false,
-    placeholderData: (previousData) => previousData,
-  });
-
-  const { data: webplayerStats } = useQuery({
-    queryKey: ["webplayer-stats-sidebar"],
-    queryFn: async () => {
-      try {
-        return await api.get("/webplayer/stats");
-      } catch {
-        return null;
-      }
-    },
-    staleTime: 5000,
-    refetchInterval: 10000,
-    retry: false,
-    placeholderData: (previousData) => previousData,
-    enabled: !!webplayerStatus && webplayerStatus.not_configured !== true,
-  });
-
-  const webplayerActiveSessions =
-    Number(webplayerStats?.transcode?.sessionsRunning) || 0;
-
   const showVpnManager = shouldShowConfiguredFeature(
     hasConfigList("vpn_proxy.instances"),
   );
@@ -637,9 +601,6 @@ export default function Sidebar() {
   const showStorage = shouldShowConfiguredFeature(
     storageSummary === undefined ||
       (Boolean(storageSummary) && storageSummary?.not_configured !== true),
-  );
-  const showWebplayer = shouldShowConfiguredFeature(
-    hasTextConfig("webplayer.base_url"),
   );
   const showPlex = shouldShowConfiguredFeature(hasConfigList("plex.instances"));
   const showVodPlexSync = shouldShowConfiguredFeature(
@@ -662,9 +623,6 @@ export default function Sidebar() {
   );
   const showPosterizarr = shouldShowConfiguredFeature(
     hasConfigList("posterizarr.instances"),
-  );
-  const showExternalApps = shouldShowConfiguredFeature(
-    hasConfigList("external_apps.apps"),
   );
 
   // Count expired invites that are not redeemed
@@ -742,11 +700,6 @@ export default function Sidebar() {
           icon: Disc3,
         },
       ],
-    },
-    showWebplayer && {
-      label: t("nav.webplayer", "Webplayer"),
-      icon: Tv2Icon,
-      path: "/webplayer",
     },
     showPlex && {
       label: t("nav.plex"),
@@ -846,11 +799,6 @@ export default function Sidebar() {
       label: "Posterizarr",
       icon: Palette,
       path: "/posterizarr",
-    },
-    showExternalApps && {
-      label: "External Apps",
-      icon: AppWindow,
-      path: "/external-apps",
     },
     { path: "/settings", label: t("nav.settings"), icon: Settings },
     { path: "/about", label: t("nav.about"), icon: Info },
@@ -1414,11 +1362,6 @@ export default function Sidebar() {
                   const showPosterizarrBadge =
                     isPosterizarr && posterizarrErrorCount > 0;
 
-                  // Check for Webplayer active sessions badge
-                  const isWebplayer = item.path === "/webplayer";
-                  const showWebplayerSessionsBadge =
-                    isWebplayer && webplayerActiveSessions > 0;
-
                   return (
                     <li key={item.path} className="relative group">
                       <Link
@@ -1473,15 +1416,6 @@ export default function Sidebar() {
                             }`}
                           >
                             {posterizarrErrorCount}
-                          </span>
-                        )}
-                        {showWebplayerSessionsBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-5 px-1.5 py-0.5 text-xs font-bold rounded-full bg-green-500 text-black ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {webplayerActiveSessions}
                           </span>
                         )}
                       </Link>

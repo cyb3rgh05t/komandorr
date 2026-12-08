@@ -96,13 +96,6 @@ export default function Settings() {
   const [uploaderUrl, setUploaderUrl] = useState("");
   const [uploaderTestStatus, setUploaderTestStatus] = useState(null);
 
-  // Webplayer settings state
-  const [webplayerUrl, setWebplayerUrl] = useState("");
-  const [webplayerUsername, setWebplayerUsername] = useState("");
-  const [webplayerPassword, setWebplayerPassword] = useState("");
-  const [showWebplayerPassword, setShowWebplayerPassword] = useState(false);
-  const [webplayerTestStatus, setWebplayerTestStatus] = useState(null);
-
   // VPN Proxy Manager settings state (multi-instance)
   const [vpnInstances, setVpnInstances] = useState([]);
   const [showAddVpn, setShowAddVpn] = useState(false);
@@ -151,18 +144,8 @@ export default function Settings() {
   const [showArrKeys, setShowArrKeys] = useState({});
   const [arrTestStatus, setArrTestStatus] = useState({});
 
-  // External Apps settings state
-  const [externalApps, setExternalApps] = useState([]);
-  const [showAddApp, setShowAddApp] = useState(false);
-  const [editingAppIdx, setEditingAppIdx] = useState(null);
-  const [newAppName, setNewAppName] = useState("");
-  const [newAppUrl, setNewAppUrl] = useState("");
-  const [newAppIcon, setNewAppIcon] = useState("");
-  const [newAppGroup, setNewAppGroup] = useState("");
-  const appIconInputRef = useRef(null);
   const addNfsMountRef = useRef(null);
   const addAutoscanRef = useRef(null);
-  const addAppRef = useRef(null);
   const addArrRef = useRef(null);
   const addPlexRef = useRef(null);
   const addPosterizarrRef = useRef(null);
@@ -185,8 +168,6 @@ export default function Settings() {
   arrInstancesRef.current = arrInstances;
   const vpnInstancesRef = useRef(vpnInstances);
   vpnInstancesRef.current = vpnInstances;
-  const externalAppsRef = useRef(externalApps);
-  externalAppsRef.current = externalApps;
 
   // Helper: reorder an instance within its array (used by up/down arrow buttons).
   const moveInstance = (setter, idx, dir) => {
@@ -199,59 +180,6 @@ export default function Settings() {
       return next;
     });
     setPendingChanges(true);
-  };
-
-  const handleAppIconUpload = async (
-    file,
-    callback,
-    getAutoSaveApps = null,
-  ) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select an image file");
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("File size must be less than 2MB");
-      return;
-    }
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const credentials = sessionStorage.getItem("auth_credentials");
-      const response = await fetch("/api/upload-icon", {
-        method: "POST",
-        headers: {
-          ...(credentials && { Authorization: `Basic ${credentials}` }),
-        },
-        body: formData,
-      });
-      if (response.ok) {
-        const data = await response.json();
-        callback(data.path);
-        toast.success("Icon uploaded successfully");
-        // If getAutoSaveApps provided, build the updated apps array and save immediately
-        if (typeof getAutoSaveApps === "function") {
-          try {
-            const appsToSave = getAutoSaveApps(data.path);
-            const currentSettings = await api.get("/settings");
-            await api.post("/settings", {
-              ...currentSettings,
-              external_apps: { apps: appsToSave },
-            });
-          } catch {
-            // Ignore auto-save errors - user can save manually
-          }
-        }
-        // Update React Query cache so ExternalApps page gets fresh data
-        const freshSettings = await api.get("/settings");
-        queryClient.setQueryData(["settings-external-apps"], freshSettings);
-      } else {
-        toast.error("Failed to upload icon");
-      }
-    } catch {
-      toast.error("Failed to upload icon");
-    }
   };
 
   // Telegram notification settings state
@@ -280,12 +208,10 @@ export default function Settings() {
       "plex_sync",
       "overseerr",
       "uploader",
-      "webplayer",
       "vpn_proxy",
       "posterizarr",
       "nfs_mount",
       "autoscan",
-      "external_apps",
       "notifications",
       "arr",
     ];
@@ -380,17 +306,11 @@ export default function Settings() {
       if (data.uploader) {
         setUploaderUrl(data.uploader.base_url || "");
       }
-      if (data.webplayer) {
-        setWebplayerUrl(data.webplayer.base_url || "");
-        setWebplayerUsername(data.webplayer.username || "");
-        setWebplayerPassword(data.webplayer.password || "");
-      }
       setVpnInstances(data.vpn_proxy?.instances || []);
       setPosterizarrInstances(data.posterizarr?.instances || []);
       setNfsMountInstances(data.nfs_mount?.instances || []);
       setAutoscanInstances(data.autoscan?.instances || []);
       setArrInstances(data.arr?.instances || data.instances || []);
-      setExternalApps(data.external_apps?.apps || []);
 
       // Auto-validate connections if configured
       const plexInsts = data.plex?.instances || [];
@@ -402,13 +322,6 @@ export default function Settings() {
       }
       if (data.uploader?.base_url) {
         validateUploaderOnLoad();
-      }
-      if (
-        data.webplayer?.base_url &&
-        data.webplayer?.username &&
-        data.webplayer?.password
-      ) {
-        validateWebplayerOnLoad();
       }
       if (data.vpn_proxy?.instances?.length > 0) {
         validateVpnInstancesOnLoad(data.vpn_proxy.instances);
@@ -430,9 +343,6 @@ export default function Settings() {
 
       // Load Telegram notification settings
       loadTelegramSettings();
-
-      // Update React Query cache so ExternalApps page gets fresh data without refetch
-      queryClient.setQueryData(["settings-external-apps"], data);
     } catch (error) {
       console.error("Failed to load settings:", error);
     }
@@ -482,15 +392,6 @@ export default function Settings() {
       setUploaderTestStatus("ok");
     } catch (error) {
       setUploaderTestStatus("fail");
-    }
-  };
-
-  const validateWebplayerOnLoad = async () => {
-    try {
-      const result = await api.get("/webplayer/status");
-      setWebplayerTestStatus(result?.connected ? "ok" : "fail");
-    } catch (error) {
-      setWebplayerTestStatus("fail");
     }
   };
 
@@ -934,11 +835,6 @@ export default function Settings() {
         uploader: {
           base_url: uploaderUrl || "",
         },
-        webplayer: {
-          base_url: webplayerUrl || "",
-          username: webplayerUsername || "",
-          password: webplayerPassword || "",
-        },
         vpn_proxy: {
           instances: vpnPayload || [],
         },
@@ -953,9 +849,6 @@ export default function Settings() {
         },
         arr: {
           instances: instancesPayload || [],
-        },
-        external_apps: {
-          apps: externalAppsRef.current || [],
         },
       };
 
@@ -1144,13 +1037,11 @@ export default function Settings() {
       label: t("uploaderSettings.settings", "Uploader"),
       icon: Upload,
     },
-    { id: "webplayer", label: t("nav.webplayer", "Webplayer"), icon: Tv2 },
     { id: "vpn_proxy", label: "VPN Manager", icon: Shield },
     { id: "posterizarr", label: "Posterizarr", icon: Palette },
     { id: "nfs_mount", label: "NFS Manager", icon: HardDrive },
     { id: "autoscan", label: "Autoscan", icon: Webhook },
     { id: "arr", label: "Media Managers", icon: Film },
-    { id: "external_apps", label: "External Apps", icon: Globe },
     {
       id: "notifications",
       label: t("settings.notifications", "Notifications"),
@@ -2177,15 +2068,15 @@ export default function Settings() {
                     {vodPanelTestStatus === "loading" ? (
                       <>
                         <RefreshCw className="w-4 h-4 animate-spin" />
-                        {t("webplayer.testing", "Testing...")}
+                        {t("settings.vodSync.testing", "Testing...")}
                       </>
                     ) : vodPanelTestStatus === "ok" ? (
                       <>
                         <CheckCircle size={16} />
-                        {t("webplayer.connectionOk", "Connected")}
+                        {t("settings.vodSync.connectionOk", "Connected")}
                       </>
                     ) : (
-                      t("webplayer.testConnection", "Test Connection")
+                      t("settings.vodSync.testConnection", "Test Connection")
                     )}
                   </button>
                 </div>
@@ -2491,197 +2382,6 @@ export default function Settings() {
                         </div>
                       )}
                     </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Webplayer Settings */}
-          {activeTab === "webplayer" && (
-            <div>
-              <div className="flex items-center gap-3 mb-4">
-                <div className="p-2 rounded-lg bg-theme-hover text-theme-primary">
-                  <Tv2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-theme-text">
-                    {t("nav.webplayer", "Webplayer")}
-                  </h3>
-                </div>
-              </div>
-              <div className="group bg-theme-card border border-theme rounded-xl p-4 sm:p-6 space-y-4 shadow-lg hover:shadow-xl hover:border-theme-primary/50 transition-all duration-300 relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-theme-primary/5 to-transparent rounded-full blur-2xl -mr-16 -mt-16 group-hover:from-theme-primary/10 transition-all duration-300" />
-
-                <div className="relative">
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-theme-text mb-2">
-                        {t("webplayer.baseUrl", "Webplayer Base URL")}
-                      </label>
-                      <input
-                        type="url"
-                        value={webplayerUrl}
-                        onChange={(e) => {
-                          setWebplayerUrl(e.target.value);
-                          setWebplayerTestStatus(null);
-                          setPendingChanges(true);
-                        }}
-                        className="w-full px-4 py-2 bg-theme-hover backdrop-blur-sm border border-theme hover:border-theme-primary rounded-lg text-theme-text focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                        placeholder="http://streamnet-tv:3000"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-theme-text mb-2">
-                        {t("webplayer.adminUsername", "Admin Username")}
-                      </label>
-                      <input
-                        type="text"
-                        value={webplayerUsername}
-                        onChange={(e) => {
-                          setWebplayerUsername(e.target.value);
-                          setWebplayerTestStatus(null);
-                          setPendingChanges(true);
-                        }}
-                        className="w-full px-4 py-2 bg-theme-hover backdrop-blur-sm border border-theme hover:border-theme-primary rounded-lg text-theme-text focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                        placeholder="admin"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-theme-text mb-2">
-                        {t("webplayer.adminPassword", "Admin Password")}
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showWebplayerPassword ? "text" : "password"}
-                          value={webplayerPassword}
-                          onChange={(e) => {
-                            setWebplayerPassword(e.target.value);
-                            setWebplayerTestStatus(null);
-                            setPendingChanges(true);
-                          }}
-                          className="w-full px-4 py-2 pr-10 bg-theme-hover backdrop-blur-sm border border-theme hover:border-theme-primary rounded-lg text-theme-text focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                          placeholder="••••••••"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setShowWebplayerPassword(!showWebplayerPassword)
-                          }
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-primary transition-colors"
-                        >
-                          {showWebplayerPassword ? (
-                            <EyeOff className="w-4 h-4" />
-                          ) : (
-                            <Eye className="w-4 h-4" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex gap-3 mt-3">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (
-                            !webplayerUrl ||
-                            !webplayerUsername ||
-                            !webplayerPassword
-                          ) {
-                            toast.error(
-                              "Bitte URL, Username und Passwort eintragen",
-                            );
-                            return;
-                          }
-                          setWebplayerTestStatus("loading");
-                          try {
-                            const result = await api.post(
-                              "/webplayer/test-connection",
-                              {
-                                url: webplayerUrl,
-                                username: webplayerUsername,
-                                password: webplayerPassword,
-                              },
-                            );
-
-                            if (result?.connected) {
-                              setWebplayerTestStatus("ok");
-                              toast.success("Webplayer-Verbindung erfolgreich");
-                            } else {
-                              setWebplayerTestStatus("fail");
-                              toast.error(
-                                result?.error ||
-                                  "Webplayer-Verbindung fehlgeschlagen",
-                              );
-                            }
-                          } catch (e) {
-                            setWebplayerTestStatus("fail");
-                            toast.error(
-                              e.message ||
-                                "Webplayer-Verbindung fehlgeschlagen",
-                            );
-                          }
-                        }}
-                        disabled={
-                          webplayerTestStatus === "loading" ||
-                          !webplayerUrl ||
-                          !webplayerUsername ||
-                          !webplayerPassword
-                        }
-                        className={`flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed ${
-                          webplayerTestStatus === "ok"
-                            ? "!bg-emerald-500/15 hover:!bg-emerald-500/25 !text-emerald-400 !border-emerald-500/30"
-                            : webplayerTestStatus === "fail"
-                              ? "!bg-red-500/15 hover:!bg-red-500/25 !text-red-400 !border-red-500/30"
-                              : ""
-                        }`}
-                      >
-                        {webplayerTestStatus === "loading" ? (
-                          <span className="flex items-center justify-center gap-2">
-                            <svg
-                              className="animate-spin h-4 w-4"
-                              xmlns="http://www.w3.org/2000/svg"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                            >
-                              <circle
-                                className="opacity-25"
-                                cx="12"
-                                cy="12"
-                                r="10"
-                                stroke="currentColor"
-                                strokeWidth="4"
-                              ></circle>
-                              <path
-                                className="opacity-75"
-                                fill="currentColor"
-                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                              ></path>
-                            </svg>
-                            {t("webplayer.testing", "Testing...")}
-                          </span>
-                        ) : webplayerTestStatus === "ok" ? (
-                          <span className="flex items-center justify-center gap-2">
-                            <CheckCircle size={16} />
-                            {t("webplayer.connectionOk", "Connected")}
-                          </span>
-                        ) : (
-                          t("webplayer.testConnection", "Test Connection")
-                        )}
-                      </button>
-                    </div>
-
-                    {webplayerTestStatus === "fail" && (
-                      <div className="flex items-start gap-2 text-sm text-red-400 bg-red-500/10 backdrop-blur-sm border border-red-500/30 rounded-lg p-3 mt-3">
-                        <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                        <p>
-                          Webplayer nicht erreichbar. Bitte URL und Admin-Login
-                          prüfen.
-                        </p>
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
@@ -4338,475 +4038,6 @@ export default function Settings() {
                           setNewAutoscanUrl("");
                           setNewAutoscanUsername("");
                           setNewAutoscanPassword("");
-                        }}
-                        className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          )}
-
-          {/* External Apps */}
-          {activeTab === "external_apps" && (
-            <div>
-              {/* Group suggestions datalist - always rendered so both edit and add forms can use it */}
-              <datalist id="app-groups-list">
-                {[
-                  ...new Set(externalApps.map((a) => a.group).filter(Boolean)),
-                ].map((g) => (
-                  <option key={g} value={g} />
-                ))}
-              </datalist>
-              <div className="flex items-center justify-between gap-3 mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-theme-hover text-theme-primary">
-                    <Globe className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold text-theme-text">
-                      External Apps
-                    </h3>
-                    <p className="text-sm text-theme-muted">
-                      Add links to external panels and apps that will appear on
-                      the External Apps page
-                    </p>
-                  </div>
-                </div>
-                {!showAddApp && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAddApp(true);
-                      setTimeout(
-                        () =>
-                          addAppRef.current?.scrollIntoView({
-                            behavior: "smooth",
-                            block: "center",
-                          }),
-                        100,
-                      );
-                    }}
-                    className="flex items-center gap-2 px-3 py-1.5 border border-theme hover:border-theme-primary rounded-lg text-sm font-medium text-theme-muted transition-all whitespace-nowrap"
-                  >
-                    <Plus size={16} className="text-theme-primary" />
-                    Add App
-                  </button>
-                )}
-              </div>
-
-              {/* Existing apps list — grouped */}
-              {externalApps.length > 0
-                ? (() => {
-                    const groups = [
-                      ...new Set(
-                        externalApps.map((a) => a.group || "").filter(Boolean),
-                      ),
-                    ];
-                    const ungrouped = externalApps
-                      .map((a, i) => ({ app: a, idx: i }))
-                      .filter((x) => !x.app.group);
-                    const sections = groups.map((g) => ({
-                      name: g,
-                      items: externalApps
-                        .map((a, i) => ({ app: a, idx: i }))
-                        .filter((x) => x.app.group === g),
-                    }));
-                    if (ungrouped.length > 0)
-                      sections.push({ name: null, items: ungrouped });
-
-                    const renderRow = ({ app, idx }) => (
-                      <div
-                        key={app.id}
-                        className="group bg-theme-card border border-theme rounded-xl shadow-sm hover:shadow-md hover:border-theme-primary/50 transition-all"
-                      >
-                        {/* Compact row */}
-                        <div className="flex items-center gap-3 p-3">
-                          <div className="flex-shrink-0">
-                            {app.icon &&
-                            (app.icon.startsWith("/") ||
-                              app.icon.startsWith("http")) ? (
-                              <img
-                                src={app.icon}
-                                alt=""
-                                className="w-10 h-10 rounded-lg object-contain bg-theme-hover border border-theme"
-                                onError={(e) => {
-                                  e.target.style.display = "none";
-                                }}
-                              />
-                            ) : (
-                              <div className="w-10 h-10 rounded-lg bg-theme-hover border border-theme flex items-center justify-center">
-                                <Globe className="w-4 h-4 text-theme-text-muted" />
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-theme-text truncate">
-                              {app.name || "Unnamed App"}
-                            </p>
-                            <p className="text-xs text-theme-text-muted truncate">
-                              {app.url || "No URL"}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1.5 flex-shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const input = document.createElement("input");
-                                input.type = "file";
-                                input.accept = "image/*";
-                                input.onchange = (e) => {
-                                  const file = e.target.files?.[0];
-                                  if (file) {
-                                    handleAppIconUpload(
-                                      file,
-                                      (path) => {
-                                        const updated = [...externalApps];
-                                        updated[idx] = {
-                                          ...updated[idx],
-                                          icon: path,
-                                        };
-                                        setExternalApps(updated);
-                                        setPendingChanges(true);
-                                      },
-                                      (path) => {
-                                        const updated = [...externalApps];
-                                        updated[idx] = {
-                                          ...updated[idx],
-                                          icon: path,
-                                        };
-                                        return updated;
-                                      },
-                                    );
-                                  }
-                                };
-                                input.click();
-                              }}
-                              className="p-2 bg-theme-hover hover:bg-theme-primary/10 border border-theme hover:border-theme-primary text-theme-text-muted hover:text-theme-primary rounded-lg transition-all"
-                              title="Upload icon"
-                            >
-                              <Upload className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setEditingAppIdx(
-                                  editingAppIdx === idx ? null : idx,
-                                )
-                              }
-                              className={`p-2 border rounded-lg transition-all ${
-                                editingAppIdx === idx
-                                  ? "bg-theme-primary/15 border-theme-primary text-theme-primary"
-                                  : "bg-theme-hover hover:bg-theme-primary/10 border-theme hover:border-theme-primary text-theme-text-muted hover:text-theme-primary"
-                              }`}
-                              title={
-                                editingAppIdx === idx ? "Close" : "Edit app"
-                              }
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setExternalApps(
-                                  externalApps.filter((_, i) => i !== idx),
-                                );
-                                if (editingAppIdx === idx)
-                                  setEditingAppIdx(null);
-                                setPendingChanges(true);
-                              }}
-                              className="p-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 hover:border-red-500/50 text-red-400 rounded-lg transition-all"
-                              title="Remove app"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Expanded edit view */}
-                        {editingAppIdx === idx && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 px-4 pb-4 pt-1 border-t border-theme">
-                            <div>
-                              <label className="block text-xs font-medium text-theme-text-muted mb-1">
-                                App Name
-                              </label>
-                              <input
-                                type="text"
-                                value={app.name}
-                                onChange={(e) => {
-                                  const updated = [...externalApps];
-                                  updated[idx] = {
-                                    ...updated[idx],
-                                    name: e.target.value,
-                                  };
-                                  setExternalApps(updated);
-                                  setPendingChanges(true);
-                                }}
-                                className="w-full px-3 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                                placeholder="App name"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-medium text-theme-text-muted mb-1">
-                                URL
-                              </label>
-                              <input
-                                type="url"
-                                value={app.url}
-                                onChange={(e) => {
-                                  const updated = [...externalApps];
-                                  updated[idx] = {
-                                    ...updated[idx],
-                                    url: e.target.value,
-                                  };
-                                  setExternalApps(updated);
-                                  setPendingChanges(true);
-                                }}
-                                className="w-full px-3 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                                placeholder="https://app.example.com"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-medium text-theme-text-muted mb-1">
-                                Icon (name, URL or upload)
-                              </label>
-                              <input
-                                type="text"
-                                value={app.icon}
-                                onChange={(e) => {
-                                  const updated = [...externalApps];
-                                  updated[idx] = {
-                                    ...updated[idx],
-                                    icon: e.target.value,
-                                  };
-                                  setExternalApps(updated);
-                                  setPendingChanges(true);
-                                }}
-                                className="w-full px-3 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                                placeholder="globe, server, or https://..."
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-medium text-theme-text-muted mb-1">
-                                Group
-                              </label>
-                              <input
-                                type="text"
-                                value={app.group || ""}
-                                onChange={(e) => {
-                                  const updated = [...externalApps];
-                                  updated[idx] = {
-                                    ...updated[idx],
-                                    group: e.target.value,
-                                  };
-                                  setExternalApps(updated);
-                                  setPendingChanges(true);
-                                }}
-                                list="app-groups-list"
-                                className="w-full px-3 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                                placeholder="e.g. Media, Tools..."
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-
-                    return (
-                      <div className="space-y-5 mb-4">
-                        {sections.map((section) => (
-                          <div key={section.name || "__ungrouped"}>
-                            <div className="flex items-center gap-2 mb-2">
-                              {section.name ? (
-                                <>
-                                  <FolderOpen
-                                    size={14}
-                                    className="text-theme-primary"
-                                  />
-                                  <h4 className="text-xs font-semibold text-theme-text uppercase tracking-wider">
-                                    {section.name}
-                                  </h4>
-                                </>
-                              ) : (
-                                <>
-                                  <Globe
-                                    size={14}
-                                    className="text-theme-text-muted"
-                                  />
-                                  <h4 className="text-xs font-semibold text-theme-text-muted uppercase tracking-wider">
-                                    Ungrouped
-                                  </h4>
-                                </>
-                              )}
-                              <span className="text-xs text-theme-text-muted">
-                                ({section.items.length})
-                              </span>
-                              <div className="flex-1 border-t border-theme/60 ml-1" />
-                            </div>
-                            <div className="space-y-2">
-                              {section.items.map(renderRow)}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    );
-                  })()
-                : !showAddApp && (
-                    <div className="bg-theme-card border border-theme border-dashed rounded-xl p-8 text-center mb-4">
-                      <Globe className="w-10 h-10 mx-auto text-theme-text-muted/50 mb-3" />
-                      <p className="text-sm font-medium text-theme-text mb-1">
-                        No external apps yet
-                      </p>
-                      <p className="text-xs text-theme-text-muted">
-                        Click "Add App" above to get started.
-                      </p>
-                    </div>
-                  )}
-
-              {/* Add new app */}
-              {showAddApp ? (
-                <div
-                  ref={addAppRef}
-                  className="group bg-theme-card border border-theme rounded-xl p-4 sm:p-5 shadow-lg hover:shadow-xl hover:border-theme-primary/50 transition-all duration-300 relative overflow-hidden"
-                >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-theme-primary/5 to-transparent rounded-full blur-2xl -mr-16 -mt-16 group-hover:from-theme-primary/10 transition-all duration-300" />
-                  <div className="relative space-y-4">
-                    <h4 className="text-sm font-semibold text-theme-text">
-                      Add New App
-                    </h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium text-theme-text-muted mb-1">
-                          App Name
-                        </label>
-                        <input
-                          type="text"
-                          value={newAppName}
-                          onChange={(e) => setNewAppName(e.target.value)}
-                          className="w-full px-3 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                          placeholder="e.g. Portainer"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-theme-text-muted mb-1">
-                          URL
-                        </label>
-                        <input
-                          type="url"
-                          value={newAppUrl}
-                          onChange={(e) => setNewAppUrl(e.target.value)}
-                          className="w-full px-3 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                          placeholder="https://portainer.example.com"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-theme-text-muted mb-1">
-                          Icon (name, URL or upload)
-                        </label>
-                        <div className="flex gap-2">
-                          {newAppIcon &&
-                            (newAppIcon.startsWith("/") ||
-                              newAppIcon.startsWith("http")) && (
-                              <img
-                                src={newAppIcon}
-                                alt=""
-                                className="w-9 h-9 rounded-lg object-contain bg-theme-hover border border-theme flex-shrink-0"
-                                onError={(e) => {
-                                  e.target.style.display = "none";
-                                }}
-                              />
-                            )}
-                          <input
-                            type="text"
-                            value={newAppIcon}
-                            onChange={(e) => setNewAppIcon(e.target.value)}
-                            className="flex-1 min-w-0 px-3 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                            placeholder="server, database, or https://..."
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const input = document.createElement("input");
-                              input.type = "file";
-                              input.accept = "image/*";
-                              input.onchange = (e) => {
-                                const file = e.target.files?.[0];
-                                if (file) {
-                                  handleAppIconUpload(file, (path) => {
-                                    setNewAppIcon(path);
-                                  });
-                                }
-                              };
-                              input.click();
-                            }}
-                            className="flex-shrink-0 p-2 bg-theme-primary/10 hover:bg-theme border border-theme hover:border-theme-primary text-theme-primary rounded transition-all"
-                            title="Upload icon"
-                          >
-                            <Upload className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-theme-text-muted mb-1">
-                          Group
-                        </label>
-                        <input
-                          type="text"
-                          value={newAppGroup}
-                          onChange={(e) => setNewAppGroup(e.target.value)}
-                          list="app-groups-list"
-                          className="w-full px-3 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                          placeholder="e.g. Media, Tools..."
-                        />
-                      </div>
-                    </div>
-                    <p className="text-xs text-theme-muted">
-                      Available icons: globe, server, shield, database, monitor,
-                      cloud, tv, film, music, download, upload, harddrive, wifi,
-                      terminal, image, mail, message, git, box, layers, zap,
-                      book, app — or paste an image URL / upload a custom icon
-                    </p>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (newAppName && newAppUrl) {
-                            const id = `app-${newAppName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now()}`;
-                            setExternalApps([
-                              ...externalApps,
-                              {
-                                id,
-                                name: newAppName,
-                                url: newAppUrl,
-                                icon: newAppIcon || "app",
-                                group: newAppGroup || "",
-                              },
-                            ]);
-                            setNewAppName("");
-                            setNewAppUrl("");
-                            setNewAppIcon("");
-                            setNewAppGroup("");
-                            setShowAddApp(false);
-                            setPendingChanges(true);
-                          }
-                        }}
-                        disabled={!newAppName || !newAppUrl}
-                        className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <Plus size={16} className="text-theme-primary" />
-                        Add App
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowAddApp(false);
-                          setNewAppName("");
-                          setNewAppUrl("");
-                          setNewAppIcon("");
-                          setNewAppGroup("");
                         }}
                         className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm"
                       >

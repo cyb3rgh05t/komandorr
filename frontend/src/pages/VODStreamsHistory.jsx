@@ -18,6 +18,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { api } from "@/services/api";
+import StatCard from "@/components/StatCard";
 import { getVodPeakStats } from "@/services/vodPanelService";
 
 // --- Time Range Options ---
@@ -111,101 +112,84 @@ function StatsCards({ data, allTimePeak, t }) {
     }
   }
 
+  const trendLine =
+    trendPercent !== null ? (
+      <span
+        className={`flex items-center gap-1 normal-case tracking-normal text-[11px] font-medium mt-0.5 ${
+          trendDir === "up"
+            ? "text-green-400"
+            : trendDir === "down"
+              ? "text-red-400"
+              : "text-theme-text-muted"
+        }`}
+      >
+        {trendDir === "up" ? (
+          <ArrowUp size={11} />
+        ) : trendDir === "down" ? (
+          <ArrowDown size={11} />
+        ) : (
+          <Minus size={11} />
+        )}
+        {trendPercent > 0 ? "+" : ""}
+        {trendPercent}% vs prev 7d
+      </span>
+    ) : null;
+
   const cards = [
     {
-      label: t("vodStreams.history.highestPeak", "All-Time Peak"),
+      label: (
+        <>
+          {t("vodStreams.history.highestPeak", "All-Time Peak")}
+          {trendLine}
+        </>
+      ),
+      key: "highest",
       value: allTimePeak ?? maxPeak,
       icon: TrendingUp,
-      color: "text-theme-primary",
-      borderColor: "hover:border-theme-primary",
-      bgColor: "hover:bg-theme-primary/10",
-      showTrend: true,
+      color: "theme-primary",
     },
     {
       label: t("vodStreams.history.avgPeak", "Avg Peak"),
       value: avgPeak,
       icon: BarChart3,
-      color: "text-cyan-500",
-      borderColor: "hover:border-cyan-500/50",
-      bgColor: "hover:bg-cyan-500/10",
+      color: "cyan-500",
     },
     {
       label: t("vodStreams.history.minPeak", "Min Peak"),
       value: minPeak,
       icon: TrendingDown,
-      color: "text-rose-400",
-      borderColor: "hover:border-rose-400/50",
-      bgColor: "hover:bg-rose-400/10",
+      color: "red-400",
     },
     {
       label: t("vodStreams.history.weekdayAvg", "Weekday Avg"),
       value: avgWeekday,
       icon: Clock,
-      color: "text-blue-400",
-      borderColor: "hover:border-blue-400/50",
-      bgColor: "hover:bg-blue-400/10",
+      color: "blue-400",
     },
     {
       label: t("vodStreams.history.weekendAvg", "Weekend Avg"),
       value: avgWeekend,
       icon: Zap,
-      color: "text-green-400",
-      borderColor: "hover:border-green-400/50",
-      bgColor: "hover:bg-green-400/10",
+      color: "green-400",
     },
     {
       label: t("vodStreams.history.daysTracked", "Days Tracked"),
       value: data.length,
       icon: Calendar,
-      color: "text-green-500",
-      borderColor: "hover:border-green-500/50",
-      bgColor: "hover:bg-green-500/10",
+      color: "green-500",
     },
   ];
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-      {cards.map((card) => (
-        <div
-          key={card.label}
-          className={`bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all ${card.borderColor} ${card.bgColor}`}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <card.icon className={`w-3 h-3 ${card.color}`} />
-                <span className="truncate">{card.label}</span>
-              </p>
-              <p className={`text-2xl font-bold ${card.color} truncate`}>
-                {card.value}
-              </p>
-            </div>
-            <card.icon className={`w-8 h-8 ${card.color} shrink-0`} />
-          </div>
-          {card.showTrend && trendPercent !== null && (
-            <div className="mt-1.5 flex items-center gap-1">
-              {trendDir === "up" ? (
-                <ArrowUp size={12} className="text-green-400" />
-              ) : trendDir === "down" ? (
-                <ArrowDown size={12} className="text-red-400" />
-              ) : (
-                <Minus size={12} className="text-theme-text-muted" />
-              )}
-              <span
-                className={`text-[10px] font-medium ${
-                  trendDir === "up"
-                    ? "text-green-400"
-                    : trendDir === "down"
-                      ? "text-red-400"
-                      : "text-theme-text-muted"
-                }`}
-              >
-                {trendPercent > 0 ? "+" : ""}
-                {trendPercent}% vs prev 7d
-              </span>
-            </div>
-          )}
-        </div>
+      {cards.map((card, i) => (
+        <StatCard
+          key={card.key || i}
+          label={card.label}
+          value={card.value}
+          icon={card.icon}
+          color={card.color}
+        />
       ))}
     </div>
   );
