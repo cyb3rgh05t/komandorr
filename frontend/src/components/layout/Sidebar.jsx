@@ -182,7 +182,11 @@ export default function Sidebar() {
   const { data: vodConnectionCount } = useQuery({
     queryKey: ["vodConnections"],
     queryFn: () => fetchVodConnections(),
-    select: (data) => data?.connections?.length || 0,
+    // Only on-demand streams (movies + series), like the stored peak
+    select: (data) =>
+      (data?.connections || []).filter(
+        (c) => c.stream_type === "movie" || c.stream_type === "series",
+      ).length,
     refetchInterval: 10000,
     staleTime: 5000,
     retry: false,
