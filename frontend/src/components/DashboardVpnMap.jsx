@@ -234,12 +234,12 @@ export default function DashboardVpnMap({ containers = [], vpnInfoMap = {} }) {
   }
 
   return (
-    <div className="bg-theme-card border border-theme rounded-xl overflow-hidden h-full flex flex-col">
+    <div className="adm-panel bg-theme-card border border-theme rounded-xl overflow-hidden h-full flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 shrink-0">
-        <div className="flex items-center gap-2">
-          <Globe className="w-4 h-4 text-theme-primary" />
-          <span className="text-sm font-semibold text-theme-text">
+      <div className="flex items-center justify-between mx-4 mt-3.5 pb-2.5 border-b border-theme shrink-0">
+        <div className="flex items-center gap-2.5">
+          <Globe className="w-[18px] h-[18px] text-theme-primary" />
+          <span className="text-[15px] font-semibold text-theme-text">
             VPN Connection Map
           </span>
         </div>

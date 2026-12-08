@@ -4,6 +4,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { Palette, Check } from "lucide-react";
 
 const themeColors = {
+  streamnet: "#e5a209",
   original: "#d8ed18",
   dark: "#7a7a7a",
   plex: "#e5a00d",

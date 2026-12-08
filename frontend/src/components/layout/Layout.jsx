@@ -8,7 +8,7 @@ export default function Layout({ children }) {
       <div className="flex-1 flex flex-col min-w-0">
         <TopNavbar />
         <main className="flex-1 overflow-x-hidden overflow-y-auto">
-          <div className="gf-content">{children}</div>
+          <div className="adm-content">{children}</div>
         </main>
       </div>
     </div>

@@ -298,15 +298,15 @@ function ChartCard({
 }) {
   return (
     <div
-      className={`group gf-panel bg-theme-card border border-theme rounded-xl flex flex-col h-full transition-all ${
+      className={`group adm-panel bg-theme-card border border-theme rounded-xl flex flex-col h-full transition-all ${
         onClick ? "cursor-pointer hover:border-theme-primary/50" : ""
       }`}
       onClick={onClick}
     >
-      <div className="gf-panel-head flex items-center justify-between gap-2 px-3 py-2 rounded-t-[7px]">
-        <div className="flex items-center gap-2 min-w-0">
-          {Icon && <Icon className={`w-4 h-4 shrink-0 ${iconColor}`} />}
-          <h3 className="text-sm font-medium text-theme-text truncate">
+      <div className="flex items-center justify-between gap-2 mx-4 mt-3.5 pb-2.5 border-b border-theme">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {Icon && <Icon className={`w-[18px] h-[18px] shrink-0 ${iconColor}`} />}
+          <h3 className="text-[15px] font-semibold text-theme-text truncate">
             {title}
           </h3>
         </div>
@@ -314,17 +314,14 @@ function ChartCard({
           <ChevronRight className="w-4 h-4 text-theme-text-muted group-hover:text-theme-primary transition-colors shrink-0" />
         )}
       </div>
-      <div className="flex-1 flex flex-col gap-3 p-3">
+      <div className="flex-1 flex flex-col gap-3 p-4">
         {tabs}
         <div className="flex-1 min-h-[110px] flex flex-col items-center justify-start gap-2.5">
           {children}
         </div>
       </div>
       {footer && (
-        <div
-          className="gf-num border-t border-theme text-[11px] text-theme-text-muted text-center px-3 py-1.5 rounded-b-[7px]"
-          style={{ background: "var(--gf-panel-head)" }}
-        >
+        <div className="adm-num mx-4 mb-3 -mt-1 pt-2.5 border-t border-theme text-[11px] text-theme-text-muted text-center">
           {footer}
         </div>
       )}
@@ -367,12 +364,20 @@ function StatTile({
   const hasTooltip = !!tooltip;
   return (
     <div
-      className={`relative rounded-lg px-2.5 py-1.5 flex flex-col items-start border ${
+      className={`relative rounded-lg px-3 py-2 flex flex-col items-start border ${
         className || "bg-theme-hover/40 border-theme"
       } ${hasTooltip ? "group/tile cursor-help" : ""}`}
+      style={
+        className
+          ? undefined
+          : {
+              backgroundImage: `linear-gradient(135deg, color-mix(in srgb, ${color || "var(--theme-text)"} 13%, transparent), transparent 70%)`,
+              borderTopColor: `color-mix(in srgb, ${color || "var(--theme-text)"} 40%, transparent)`,
+            }
+      }
     >
       <span
-        className="text-lg font-bold leading-none"
+        className="adm-num text-lg font-semibold leading-none"
         style={{ color: color || "var(--theme-text)" }}
       >
         {value}
@@ -389,12 +394,12 @@ function StatTile({
         </span>
       )}
       {hasTooltip && (
-        <div className="pointer-events-none absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/tile:block min-w-[220px] max-w-[300px] p-3 rounded-lg bg-theme-bg border border-theme-primary/50 shadow-2xl ring-1 ring-theme-primary/20 backdrop-blur">
-          <div className="text-[10px] uppercase tracking-wider text-theme-primary font-semibold mb-2 pb-1.5 border-b border-theme">
+        <div className="pointer-events-none absolute z-50 bottom-full right-0 mb-2 hidden group-hover/tile:block w-max min-w-[220px] max-w-[min(440px,86vw)] p-3 rounded-xl bg-theme-card border border-theme shadow-[0_16px_40px_rgba(0,0,0,0.55)]">
+          <div className="adm-eyebrow mb-2 pb-1.5 border-b border-theme">
             {label}
           </div>
           {tooltip}
-          <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[6px] border-l-transparent border-r-transparent border-t-theme-primary/50" />
+          <div className="absolute top-full right-6 w-2.5 h-2.5 -mt-[5px] rotate-45 bg-theme-card border-r border-b border-theme" />
         </div>
       )}
     </div>
@@ -1233,38 +1238,44 @@ export function VpnCard({
           tooltip={
             clientGroups.length > 0 ? (
               <div className="flex flex-col gap-1.5">
-                {clientGroups.map((g) => (
-                  <div
-                    key={`vpn-tt-${g.parentId}`}
-                    className="flex flex-col gap-1 min-w-0"
-                  >
-                    <div className="flex items-center justify-between gap-2 min-w-0">
-                      <span className="text-[11px] font-semibold text-theme-text truncate">
+                <div
+                  className={`grid gap-x-4 gap-y-1.5 ${
+                    clientGroups.length > 6 ? "grid-cols-2" : "grid-cols-1"
+                  }`}
+                >
+                  {clientGroups.slice(0, 16).map((g) => (
+                    <div
+                      key={`vpn-tt-${g.parentId}`}
+                      className="flex items-center gap-2 min-w-0"
+                    >
+                      <span className="text-[11px] font-semibold text-theme-text truncate shrink-0 max-w-[110px]">
                         {g.parentName}
                       </span>
-                      <span
-                        className="text-[9px] uppercase tracking-wide px-1.5 py-0.5 rounded-full shrink-0"
-                        style={{
-                          color: "#f59e0b",
-                          backgroundColor: "rgba(245, 158, 11, 0.15)",
-                        }}
-                      >
-                        {g.names.length}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1 min-w-0">
+                        {g.names.slice(0, 3).map((n) => (
+                          <span
+                            key={`tt-${g.parentId}-${n}`}
+                            className="adm-num text-[10px] px-1.5 py-0.5 rounded-md border border-theme bg-theme-hover text-theme-text truncate max-w-[130px]"
+                            title={n}
+                          >
+                            {n}
+                          </span>
+                        ))}
+                        {g.names.length > 3 && (
+                          <span className="text-[10px] text-theme-text-muted">
+                            +{g.names.length - 3}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex flex-wrap gap-1">
-                      {g.names.map((n) => (
-                        <span
-                          key={`tt-${g.parentId}-${n}`}
-                          className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-theme bg-theme-hover text-theme-text truncate max-w-full"
-                          title={n}
-                        >
-                          {n}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+                {clientGroups.length > 16 && (
+                  <p className="text-[10px] text-theme-text-muted text-center pt-1">
+                    +{clientGroups.length - 16}{" "}
+                    {t("dashboard.charts.more", "more")}
+                  </p>
+                )}
               </div>
             ) : null
           }
@@ -1664,7 +1675,7 @@ function StorageCard() {
             />
             <div className="flex-1 min-w-0 flex flex-col gap-2">
               <div>
-                <p className="gf-label">
+                <p className="adm-label">
                   {t("dashboard.charts.avgUsage", "Average usage")}
                 </p>
                 <p className="text-xs text-theme-text-muted">
@@ -1701,7 +1712,7 @@ function StorageCard() {
                       style={{ backgroundColor: color }}
                     />
                     {label}
-                    <span className="text-theme-text font-semibold gf-num">
+                    <span className="text-theme-text font-semibold adm-num">
                       {count}
                     </span>
                   </span>
@@ -1744,14 +1755,14 @@ function StorageCard() {
                     </div>
                     <div className="text-right shrink-0">
                       <p
-                        className={`text-sm font-semibold gf-num leading-tight ${freeCol}`}
+                        className={`text-sm font-semibold adm-num leading-tight ${freeCol}`}
                       >
                         {formatGB(p.free)}{" "}
                         <span className="text-[10px] font-normal text-theme-text-muted">
                           {t("dashboard.charts.free", "free")}
                         </span>
                       </p>
-                      <p className="text-[11px] text-theme-text-muted gf-num">
+                      <p className="text-[11px] text-theme-text-muted adm-num">
                         {formatGB(p.total)} {t("dashboard.charts.total", "total")}
                       </p>
                     </div>
@@ -1763,7 +1774,7 @@ function StorageCard() {
                         style={{ width: `${Math.min(100, p.pct)}%` }}
                       />
                     </div>
-                    <span className="text-[11px] text-theme-text-muted gf-num w-9 text-right">
+                    <span className="text-[11px] text-theme-text-muted adm-num w-9 text-right">
                       {p.pct.toFixed(0)}%
                     </span>
                   </div>

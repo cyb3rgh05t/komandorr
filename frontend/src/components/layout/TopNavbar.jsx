@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import ThemeDropdown from "../ThemeDropdown";
 import LanguageDropdown from "../LanguageDropdown";
 import UserDropdown from "../UserDropdown";
@@ -13,9 +14,9 @@ function LiveClock() {
   }, []);
 
   return (
-    <span className="gf-num text-xs text-theme-text-muted">
+    <time className="adm-num adm-clock hidden sm:inline-block">
       {now.toLocaleTimeString([], { hour12: false })}
-    </span>
+    </time>
   );
 }
 
@@ -27,6 +28,7 @@ function humanize(segment) {
 }
 
 export default function TopNavbar() {
+  const { t } = useTranslation();
   // Check if user is authenticated
   const isAuthenticated = !!sessionStorage.getItem("auth_credentials");
   const { pathname } = useLocation();
@@ -34,24 +36,26 @@ export default function TopNavbar() {
   if (crumbs.length === 0) crumbs.push("Dashboard");
 
   return (
-    <header className="sticky top-0 z-20 gf-topbar">
-      <div className="flex items-center justify-between px-3 sm:px-6 py-2 gap-2 sm:gap-3">
+    <header className="sticky top-0 z-20 adm-topbar">
+      <div className="flex items-center justify-between px-3 sm:px-6 py-2.5 gap-2 sm:gap-3">
         {/* Left padding leaves room for the sidebar toggle on small screens */}
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-2 min-w-0 pl-12 md:pl-14 2xl:pl-0 text-sm"
+          className="flex items-center gap-2.5 min-w-0 pl-12 md:pl-14 2xl:pl-0 text-sm"
         >
-          <span className="gf-live-dot shrink-0" />
-          <span className="text-theme-text-muted hidden sm:inline">
-            Komandorr
-          </span>
+          <span className="adm-eyebrow hidden sm:inline">Komandorr</span>
           {crumbs.map((crumb, i) => (
-            <span key={`${crumb}-${i}`} className="flex items-center gap-2 min-w-0">
-              <span className="text-theme-text-muted opacity-50">/</span>
+            <span
+              key={`${crumb}-${i}`}
+              className="flex items-center gap-2.5 min-w-0"
+            >
+              <span className="text-theme-text-muted opacity-50 hidden sm:inline">
+                /
+              </span>
               <span
                 className={`truncate ${
                   i === crumbs.length - 1
-                    ? "text-theme-text font-medium"
+                    ? "text-theme-text font-semibold"
                     : "text-theme-text-muted"
                 }`}
               >
@@ -62,6 +66,9 @@ export default function TopNavbar() {
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <span className="adm-pill hidden sm:inline-flex">
+            {t("topbar.live", "Live")}
+          </span>
           <LiveClock />
 
           {/* Language Switcher */}

@@ -4,12 +4,12 @@ import { Link } from "react-router-dom";
 /**
  * Unified status / summary card used across all pages.
  *
- * Layout: Grafana "stat" panel. Muted label on top, large value below, small
- * icon top-right and a 2px accent line on the top edge.
- *  - rounded-lg, flat surface, hairline border (`gf-panel`)
- *  - label: `gf-label` (small muted)
- *  - value: `gf-num` in the color variant
- *  - icon: w-4 in the color variant
+ * Layout: admin-panel "metric" card. Icon tile on the left, muted label above a
+ * monospace value, accent gradient wash and a corner detail.
+ *  - rounded-lg, hairline accent border, lifts 2px on hover (`adm-metric`)
+ *  - label: `adm-label` (small muted)
+ *  - value: `adm-num` in the color variant
+ *  - icon: 18px in a 34px tinted tile in the color variant
  *
  * Props:
  *  - label, value      content
@@ -97,20 +97,24 @@ function StatCard({
   className = "",
 }) {
   const c = STAT_COLORS[color] || STAT_COLORS["theme-primary"];
-  const base = `gf-panel relative overflow-hidden bg-theme-card border rounded-lg px-3 py-2.5 transition-all ${c.hover} ${
-    active ? c.ring : "border-theme"
+  const base = `adm-metric relative overflow-hidden bg-theme-card border rounded-lg px-4 py-3.5 transition-all ${c.hover} ${
+    active ? c.ring : ""
   } ${className}`;
 
   const inner = (
     <>
-      <span
-        className={`absolute left-0 right-0 top-0 h-[2px] bg-current opacity-80 ${c.text}`}
-      />
-      <div className="flex items-start justify-between gap-3 text-left">
-        <div className="space-y-1 min-w-0 flex-1">
-          <p className="gf-label truncate">{label}</p>
+      <span aria-hidden className={`adm-metric-bg ${c.text}`} />
+      <span aria-hidden className={`adm-metric-corner ${c.text}`} />
+      <div className="relative flex items-start gap-3 text-left">
+        {Icon ? (
+          <span className={`adm-metric-icon ${c.text}`}>
+            <Icon className="w-[18px] h-[18px]" />
+          </span>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <p className="adm-label truncate">{label}</p>
           <p
-            className={`gf-num text-xl sm:text-2xl lg:text-3xl font-medium leading-none ${valueClass || c.text} truncate`}
+            className={`adm-num text-xl sm:text-2xl font-semibold leading-tight mt-1 ${valueClass || c.text} truncate`}
             title={
               typeof value === "string" || typeof value === "number"
                 ? String(value)
@@ -120,9 +124,6 @@ function StatCard({
             {value}
           </p>
         </div>
-        {Icon ? (
-          <Icon className={`w-4 h-4 shrink-0 mt-0.5 opacity-70 ${c.text}`} />
-        ) : null}
       </div>
     </>
   );

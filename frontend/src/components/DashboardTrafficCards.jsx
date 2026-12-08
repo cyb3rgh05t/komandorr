@@ -176,11 +176,11 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
     trafficData.services.length === 0
   ) {
     return (
-      <div className="w-full bg-theme-card border border-theme rounded-xl shadow-lg overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-theme-primary" />
-            <span className="text-sm font-semibold text-theme-text">
+      <div className="adm-panel w-full bg-theme-card border border-theme rounded-xl overflow-hidden">
+        <div className="flex items-center justify-between mx-4 mt-3.5 pb-2.5 border-b border-theme">
+          <div className="flex items-center gap-2.5">
+            <TrendingUp className="w-[18px] h-[18px] text-theme-primary" />
+            <span className="text-[15px] font-semibold text-theme-text">
               {t("dashboard.trafficChart") || "Traffic Overview"}
             </span>
           </div>
@@ -319,14 +319,14 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
   };
 
   return topServices.length > 0 ? (
-    <div className="w-full bg-theme-card border border-theme rounded-xl shadow-sm overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3">
-        <div className="flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-theme-primary" />
-          <span className="text-sm font-semibold text-theme-text">
+    <div className="adm-panel w-full bg-theme-card border border-theme rounded-xl overflow-hidden">
+      <div className="flex items-center justify-between mx-4 mt-3.5 pb-2.5 border-b border-theme">
+        <div className="flex items-center gap-2.5">
+          <TrendingUp className="w-[18px] h-[18px] text-theme-primary" />
+          <span className="text-[15px] font-semibold text-theme-text">
             {t("dashboard.trafficChart") || "Traffic Overview"}
           </span>
-          <span className="text-xs text-theme-text-muted">
+          <span className="adm-num text-xs text-theme-text-muted">
             ({allServices.length})
           </span>
         </div>
@@ -409,7 +409,7 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
             return (
               <div
                 key={service.id || index}
-                className="relative group transition-all duration-300"
+                className="relative group transition-all duration-300 rounded-xl border border-theme bg-theme-hover/30 px-3 sm:px-4 py-3 sm:py-4"
               >
                 {/* Circles row: CPU - Traffic - RAM (each with label above) */}
                 <div className="flex items-end justify-center gap-2 sm:gap-3 mb-3 sm:mb-4">

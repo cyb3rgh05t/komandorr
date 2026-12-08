@@ -3,6 +3,7 @@ import { createContext, useContext, useState, useEffect } from "react";
 const ThemeContext = createContext();
 
 const themes = [
+  "streamnet",
   "original",
   "dark",
   "plex",
@@ -19,7 +20,7 @@ const themes = [
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
-    return localStorage.getItem("theme") || "original";
+    return localStorage.getItem("theme") || "streamnet";
   });
 
   useEffect(() => {
