@@ -20,7 +20,6 @@ import {
   Users,
   BarChart3,
   Upload,
-  ChevronDown,
   TvIcon,
   Tv2Icon,
   FilmIcon,
@@ -41,24 +40,6 @@ export default function Sidebar() {
   const { t } = useTranslation();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
-  const [expandedTabs, setExpandedTabs] = useState({
-    plex: false,
-    services: false,
-    downloads: false,
-    uploader: false,
-    vodplexsync: false,
-    autoscan: false,
-    posterizarr: false,
-    storage: false,
-  });
-
-  // Toggle tab expansion
-  const toggleTab = (tabName) => {
-    setExpandedTabs((prev) => ({
-      ...prev,
-      [tabName]: !prev[tabName],
-    }));
-  };
 
   // Fetch invites to count expired/unused
   const { data: invites = [] } = useQuery({
@@ -881,10 +862,6 @@ export default function Sidebar() {
                 if (item.isTab) {
                   // Tab with subtabs
                   const Icon = item.icon;
-                  const isExpanded = expandedTabs[item.tabName];
-                  const hasActiveSub = item.items.some((sub) =>
-                    isActive(sub.path),
-                  );
 
                   // Check if Plex tab has any subtabs with warning badges (expired invites/users)
                   const hasPlexBadge =
@@ -942,37 +919,27 @@ export default function Sidebar() {
 
                   return (
                     <div key={item.label}>
+                      {/* Section header: always open, in the accent colour. When the sidebar is collapsed
+                          (tablet) a click opens it. */}
                       <button
                         onClick={() => {
-                          if (!isOpen) {
-                            setIsOpen(true);
-                            setExpandedTabs((prev) => ({
-                              ...prev,
-                              [item.tabName]: true,
-                            }));
-                          } else {
-                            toggleTab(item.tabName);
-                          }
+                          if (!isOpen) setIsOpen(true);
                         }}
                         className={`
                           w-full flex items-center gap-3 rounded-lg
-                          transition-all duration-200
+                          transition-all duration-200 text-theme-primary
                           ${
                             isOpen
-                              ? "px-4 py-3"
-                              : "md:px-2 md:py-3 md:justify-center 2xl:px-4 2xl:justify-start"
+                              ? "px-4 py-2"
+                              : "md:px-2 md:py-2 md:justify-center 2xl:px-4 2xl:justify-start"
                           }
-                          ${
-                            hasActiveSub
-                              ? "bg-theme-primary text-black"
-                              : "text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
-                          }
+                          ${isOpen ? "cursor-default" : "cursor-pointer"}
                         `}
                         title={!isOpen ? item.label : ""}
                       >
                         <Icon size={20} className="flex-shrink-0" />
                         <span
-                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap text-left ${
+                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap text-left text-xs font-semibold uppercase tracking-wider ${
                             isOpen ? "" : "md:hidden 2xl:block"
                           }`}
                         >
@@ -1086,21 +1053,14 @@ export default function Sidebar() {
                             {posterizarrErrorCount}
                           </span>
                         )}
-                        <ChevronDown
-                          size={16}
-                          className={`flex-shrink-0 transition-transform ${
-                            isExpanded ? "rotate-180" : ""
-                          } ${isOpen ? "" : "md:hidden 2xl:block"}`}
-                        />
                       </button>
 
-                      {/* Subtabs - Show when expanded AND sidebar is open (or on 2xl+ screens) */}
-                      {isExpanded && (
-                        <ul
-                          className={`mt-1 ml-4 space-y-1 border-l border-theme-border transition-all ${
-                            isOpen ? "" : "hidden 2xl:block"
-                          }`}
-                        >
+                      {/* Subtabs: always shown (when the sidebar is open, or on 2xl+ screens) */}
+                      <ul
+                        className={`mt-1 ml-4 space-y-1 border-l border-theme-border transition-all ${
+                          isOpen ? "" : "hidden 2xl:block"
+                        }`}
+                      >
                           {item.items.map((subItem) => {
                             const SubIcon = subItem.icon;
                             const active = isActive(subItem.path);
@@ -1299,8 +1259,7 @@ export default function Sidebar() {
                               </li>
                             );
                           })}
-                        </ul>
-                      )}
+                      </ul>
                     </div>
                   );
                 } else if (item.external) {

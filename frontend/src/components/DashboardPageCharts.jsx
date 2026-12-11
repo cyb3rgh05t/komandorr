@@ -308,7 +308,6 @@ function StatTile({
         className
           ? undefined
           : {
-              backgroundImage: `linear-gradient(135deg, color-mix(in srgb, ${color || "var(--theme-text)"} 13%, transparent), transparent 70%)`,
               borderTopColor: `color-mix(in srgb, ${color || "var(--theme-text)"} 40%, transparent)`,
             }
       }
