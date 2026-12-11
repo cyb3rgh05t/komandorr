@@ -512,9 +512,9 @@
   --theme-primary: #e5a209;
   --theme-primary-hover: #f4bd3f;
   --theme-accent: #f4bd3f;
-  --theme-bg: #141414;
+  --theme-bg: #1f1f1f;
   --theme-bg-dark: #0f0f0f;
-  --theme-bg-card: #1f1f1f;
+  --theme-bg-card: #141414;
   --theme-bg-hover: #292929;
   --theme-border: #3a3a3a;
   --theme-text: #f5f5f5;
@@ -1264,6 +1264,11 @@ table tbody tr:hover > td {
   border: 1px solid var(--adm-line);
   border-radius: 16px;
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+
+/* The streamnet theme: the page and sidebar are #1f1f1f, cards are the darker #141414. */
+html[data-theme="streamnet"] {
+  --adm-sidebar: var(--theme-bg);
 }
 
 /* The streamnet theme has no glow: shadows, tinted gradient cards and drop shadows are flat. Solid
