@@ -350,8 +350,8 @@ export default function Monitor() {
               label={
                 <>
                   {t("monitor.stats.problem")}
-                  <span className="block normal-case tracking-normal text-[11px] opacity-80">
-                    {t("monitor.stats.slowLabel")}
+                  <span className="ml-1.5 normal-case tracking-normal opacity-80">
+                    ({t("monitor.stats.slowLabel")})
                   </span>
                 </>
               }

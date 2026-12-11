@@ -1400,62 +1400,33 @@ const UserAccounts = () => {
                 const stats = getUserStats(selectedUser);
                 return (
                   <>
-                    <div className="bg-theme-card border border-theme rounded-lg p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs text-theme-text-muted uppercase tracking-wider">
-                            {t("userHistory.stats.totalWatched") ||
-                              "Total Watched"}
-                          </p>
-                          <p className="text-3xl font-bold text-theme-text mt-2">
-                            {stats.totalWatched}
-                          </p>
-                        </div>
-                        <Eye className="text-theme-primary" size={32} />
-                      </div>
-                    </div>
-
-                    <div className="bg-theme-card border border-theme rounded-lg p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs text-theme-text-muted uppercase tracking-wider">
-                            {t("userHistory.stats.watchTime") || "Watch Time"}
-                          </p>
-                          <p className="text-3xl font-bold text-green-400 mt-2">
-                            {stats.totalHours}h {stats.totalMinutes}m
-                          </p>
-                        </div>
-                        <Clock className="text-green-400" size={32} />
-                      </div>
-                    </div>
-
-                    <div className="bg-theme-card border border-theme rounded-lg p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs text-theme-text-muted uppercase tracking-wider">
-                            {t("userHistory.stats.movies") || "Movies"}
-                          </p>
-                          <p className="text-3xl font-bold text-blue-400 mt-2">
-                            {stats.movies}
-                          </p>
-                        </div>
-                        <Film className="text-blue-400" size={32} />
-                      </div>
-                    </div>
-
-                    <div className="bg-theme-card border border-theme rounded-lg p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs text-theme-text-muted uppercase tracking-wider">
-                            {t("userHistory.stats.episodes") || "Episodes"}
-                          </p>
-                          <p className="text-3xl font-bold text-purple-400 mt-2">
-                            {stats.episodes}
-                          </p>
-                        </div>
-                        <Tv className="text-purple-400" size={32} />
-                      </div>
-                    </div>
+                    <StatCard
+                      label={
+                        t("userHistory.stats.totalWatched") || "Total Watched"
+                      }
+                      value={stats.totalWatched}
+                      icon={Eye}
+                      color="theme-primary"
+                      valueClass="text-theme-text"
+                    />
+                    <StatCard
+                      label={t("userHistory.stats.watchTime") || "Watch Time"}
+                      value={`${stats.totalHours}h ${stats.totalMinutes}m`}
+                      icon={Clock}
+                      color="green-400"
+                    />
+                    <StatCard
+                      label={t("userHistory.stats.movies") || "Movies"}
+                      value={stats.movies}
+                      icon={Film}
+                      color="blue-400"
+                    />
+                    <StatCard
+                      label={t("userHistory.stats.episodes") || "Episodes"}
+                      value={stats.episodes}
+                      icon={Tv}
+                      color="purple-400"
+                    />
                   </>
                 );
               })()}

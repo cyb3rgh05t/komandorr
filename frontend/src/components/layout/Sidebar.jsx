@@ -1339,9 +1339,9 @@ export default function Sidebar() {
           <div
             className={`transition-all overflow-hidden ${
               isOpen
-                ? "mx-2.5 mb-4 px-3 pt-[18px] border-t border-theme"
-                : "md:p-0 md:h-0 2xl:mx-2.5 2xl:mb-4 2xl:px-3 2xl:pt-[18px] 2xl:h-auto 2xl:border-t 2xl:border-theme"
-            }`}
+                ? "mx-2.5 mb-4 px-3 pt-[18px] border-t"
+                : "md:p-0 md:h-0 2xl:mx-2.5 2xl:mb-4 2xl:px-3 2xl:pt-[18px] 2xl:h-auto 2xl:border-t"
+            } border-theme`}
           >
             <VersionBadge />
           </div>

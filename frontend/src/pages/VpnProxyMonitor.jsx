@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { api } from "../services/api";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 
 const CATEGORIES = ["Script", "Manifest", "Media"];
 
@@ -545,80 +546,39 @@ export default function VpnProxyMonitor() {
 
       {/* System Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-theme-card border border-theme rounded-lg px-4 py-3 hover:shadow-md transition-all hover:border-green-500/50 hover:bg-green-500/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <ArrowDownToLine className="w-3.5 h-3.5 text-green-400" />
-                <span className="text-[11px] text-theme-text-muted uppercase tracking-wider font-medium">
-                  Bandwidth In
-                </span>
-              </div>
-              <p className="text-2xl font-bold text-green-400">
-                {monitorData?.TotalBwIn
-                  ? monitorData.TotalBwIn.replace("Mbps", " Mbps")
-                  : "—"}
-              </p>
-            </div>
-            <ArrowDownToLine className="w-6 h-6 text-green-400" />
-          </div>
-        </div>
-        <div className="bg-theme-card border border-theme rounded-lg px-4 py-3 hover:shadow-md transition-all hover:border-blue-500/50 hover:bg-blue-500/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <ArrowUpFromLine className="w-3.5 h-3.5 text-blue-400" />
-                <span className="text-[11px] text-theme-text-muted uppercase tracking-wider font-medium">
-                  Bandwidth Out
-                </span>
-              </div>
-              <p className="text-2xl font-bold text-blue-400">
-                {monitorData?.TotalBwOut
-                  ? monitorData.TotalBwOut.replace("Mbps", " Mbps")
-                  : "—"}
-              </p>
-            </div>
-            <ArrowUpFromLine className="w-6 h-6 text-blue-400" />
-          </div>
-        </div>
-        <div className="bg-theme-card border border-theme rounded-lg px-4 py-3 hover:shadow-md transition-all hover:border-yellow-500/50 hover:bg-yellow-500/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <Cpu
-                  className={`w-3.5 h-3.5 ${bwColorClass(monitorData?.CpuLoadColor)}`}
-                />
-                <span className="text-[11px] text-theme-text-muted uppercase tracking-wider font-medium">
-                  CPU Load
-                </span>
-              </div>
-              <p
-                className={`text-2xl font-bold ${bwColorClass(monitorData?.CpuLoadColor)}`}
-              >
-                {monitorData?.CpuLoad || "—"}
-              </p>
-            </div>
-            <Cpu
-              className={`w-6 h-6 ${bwColorClass(monitorData?.CpuLoadColor)}`}
-            />
-          </div>
-        </div>
-        <div className="bg-theme-card border border-theme rounded-lg px-4 py-3 hover:shadow-md transition-all hover:border-purple-500/50 hover:bg-purple-500/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <HardDrive className="w-3.5 h-3.5 text-purple-400" />
-                <span className="text-[11px] text-theme-text-muted uppercase tracking-wider font-medium">
-                  Memory
-                </span>
-              </div>
-              <p className="text-2xl font-bold text-purple-400">
-                {monitorData?.Memory || "—"}
-              </p>
-            </div>
-            <HardDrive className="w-6 h-6 text-purple-400" />
-          </div>
-        </div>
+        <StatCard
+          label="Bandwidth In"
+          value={
+            monitorData?.TotalBwIn
+              ? monitorData.TotalBwIn.replace("Mbps", " Mbps")
+              : "—"
+          }
+          icon={ArrowDownToLine}
+          color="green-500"
+        />
+        <StatCard
+          label="Bandwidth Out"
+          value={
+            monitorData?.TotalBwOut
+              ? monitorData.TotalBwOut.replace("Mbps", " Mbps")
+              : "—"
+          }
+          icon={ArrowUpFromLine}
+          color="blue-500"
+        />
+        <StatCard
+          label="CPU Load"
+          value={monitorData?.CpuLoad || "—"}
+          icon={Cpu}
+          color="yellow-500"
+          valueClass={bwColorClass(monitorData?.CpuLoadColor)}
+        />
+        <StatCard
+          label="Memory"
+          value={monitorData?.Memory || "—"}
+          icon={HardDrive}
+          color="purple-500"
+        />
       </div>
 
       {/* Tabs */}

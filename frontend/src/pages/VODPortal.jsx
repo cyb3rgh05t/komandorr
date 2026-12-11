@@ -39,33 +39,36 @@ const CACHE_KEY = "overseerr_users_cache";
 const CACHE_TIMESTAMP_KEY = "overseerr_users_cache_timestamp";
 const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 
-const STAT_COLOR_MAP = {
-  cyan: { text: "text-cyan-500", iconBg: "text-cyan-500" },
-  amber: { text: "text-amber-500", iconBg: "text-amber-500" },
-  emerald: { text: "text-emerald-500", iconBg: "text-emerald-500" },
-  violet: { text: "text-violet-500", iconBg: "text-violet-500" },
-  green: { text: "text-green-500", iconBg: "text-green-500" },
-  blue: { text: "text-blue-500", iconBg: "text-blue-500" },
-  purple: { text: "text-purple-500", iconBg: "text-purple-500" },
-  rose: { text: "text-rose-500", iconBg: "text-rose-500" },
-  slate: { text: "text-slate-400", iconBg: "text-slate-400" },
+const STAT_TILE_COLORS = {
+  cyan: "cyan-500",
+  amber: "amber-500",
+  emerald: "emerald-500",
+  violet: "purple-500",
+  green: "green-500",
+  blue: "blue-500",
+  purple: "purple-500",
+  rose: "pink-500",
 };
 
-function StatTile({ icon: Icon, color = "cyan", label, value }) {
-  const c = STAT_COLOR_MAP[color] || STAT_COLOR_MAP.cyan;
+// Same card as every other status card in the app
+function StatTile({ icon, color = "cyan", label, value }) {
+  if (color === "slate") {
+    return (
+      <StatCard
+        icon={icon}
+        label={label}
+        value={value}
+        valueClass="text-theme-text-muted"
+      />
+    );
+  }
   return (
-    <div className="bg-theme-card border border-theme rounded-lg p-3 shadow-sm hover:shadow-md transition-shadow">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1 truncate">
-            <Icon className={`w-3 h-3 ${c.iconBg} shrink-0`} />
-            <span className="truncate">{label}</span>
-          </p>
-          <p className={`text-2xl font-bold mt-1 ${c.text}`}>{value}</p>
-        </div>
-        <Icon className={`w-7 h-7 ${c.iconBg} shrink-0 opacity-80`} />
-      </div>
-    </div>
+    <StatCard
+      icon={icon}
+      label={label}
+      value={value}
+      color={STAT_TILE_COLORS[color] || "cyan-500"}
+    />
   );
 }
 

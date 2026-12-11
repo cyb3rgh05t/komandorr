@@ -635,30 +635,27 @@ function ManagerSection({ manager, tabsSlot }) {
             </div>
           </div>
           <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="bg-theme-hover border border-theme rounded-lg p-4">
-              <p className="text-xs text-theme-muted uppercase tracking-wider">
-                Protected Servers
-              </p>
-              <p className="text-2xl font-bold text-theme-text mt-1">
-                {firewallStatus.protected_servers ?? 0}
-              </p>
-            </div>
-            <div className="bg-theme-hover border border-theme rounded-lg p-4">
-              <p className="text-xs text-theme-muted uppercase tracking-wider">
-                Protected Exports
-              </p>
-              <p className="text-2xl font-bold text-theme-text mt-1">
-                {firewallStatus.protected_exports ?? 0}
-              </p>
-            </div>
-            <div className="bg-theme-hover border border-theme rounded-lg p-4">
-              <p className="text-xs text-theme-muted uppercase tracking-wider">
-                Active Rules
-              </p>
-              <p className="text-2xl font-bold text-theme-text mt-1">
-                {firewallStatus.rules ?? 0}
-              </p>
-            </div>
+            <StatCard
+              label="Protected Servers"
+              value={firewallStatus.protected_servers ?? 0}
+              icon={Server}
+              color="theme-primary"
+              valueClass="text-theme-text"
+            />
+            <StatCard
+              label="Protected Exports"
+              value={firewallStatus.protected_exports ?? 0}
+              icon={HardDrive}
+              color="theme-primary"
+              valueClass="text-theme-text"
+            />
+            <StatCard
+              label="Active Rules"
+              value={firewallStatus.rules ?? 0}
+              icon={Shield}
+              color="theme-primary"
+              valueClass="text-theme-text"
+            />
           </div>
         </div>
       )}

@@ -1280,6 +1280,7 @@ table tbody tr:hover > td {
    darker #141414. */
 html[data-theme="streamnet"] {
   --adm-sidebar: var(--theme-bg);
+  --adm-raised: #292929;
 }
 html[data-theme="streamnet"] .adm-topbar {
   background: #141414;
@@ -1522,10 +1523,10 @@ html[data-theme="streamnet"] [class*="bg-gradient-to-"][class*="from-"][class*="
   font-weight: 700;
 }
 
-.adm-content button.px-3,
-.adm-content button.px-4,
-.adm-content button.px-5,
-.adm-content button.px-6 {
+.adm-content button.px-3:not(.adm-metric),
+.adm-content button.px-4:not(.adm-metric),
+.adm-content button.px-5:not(.adm-metric),
+.adm-content button.px-6:not(.adm-metric) {
   gap: 6px;
   min-height: 30px;
   padding-top: 0;
@@ -1537,10 +1538,10 @@ html[data-theme="streamnet"] [class*="bg-gradient-to-"][class*="from-"][class*="
   font-weight: 700;
 }
 
-.adm-content button.px-3 svg,
-.adm-content button.px-4 svg,
-.adm-content button.px-5 svg,
-.adm-content button.px-6 svg {
+.adm-content button.px-3:not(.adm-metric) svg,
+.adm-content button.px-4:not(.adm-metric) svg,
+.adm-content button.px-5:not(.adm-metric) svg,
+.adm-content button.px-6:not(.adm-metric) svg {
   width: 14px;
   height: 14px;
 }

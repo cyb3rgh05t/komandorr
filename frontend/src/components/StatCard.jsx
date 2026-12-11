@@ -150,16 +150,19 @@ function StatCard({
     <>
       <span aria-hidden className={`adm-metric-bg ${c.text}`} />
       <span aria-hidden className={`adm-metric-corner ${c.text}`} />
-      <div className="relative flex items-start gap-3 text-left">
+      <div className="relative flex items-center gap-3 text-left">
         {Icon ? (
           <span className={`adm-metric-icon ${c.text}`}>
             <Icon className="w-[18px] h-[18px]" />
           </span>
         ) : null}
         <div className="min-w-0 flex-1">
-          <p className="adm-label truncate">{label}</p>
+          {/* One line each, fixed heights: label and value sit at the same place in every card. */}
+          <p className="adm-label truncate whitespace-nowrap h-4 leading-4">
+            {label}
+          </p>
           <p
-            className={`adm-num text-xl sm:text-2xl font-semibold leading-tight mt-1 ${valueClass || c.text} truncate`}
+            className={`adm-num text-xl sm:text-2xl font-semibold h-8 leading-8 mt-0.5 ${valueClass || c.text} truncate whitespace-nowrap`}
             title={
               typeof value === "string" || typeof value === "number"
                 ? String(value)

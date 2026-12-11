@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { api } from "../services/api";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 
 const isActiveStatus = (s) => {
   const lower = (s || "").toLowerCase();
@@ -998,150 +999,67 @@ export default function VpnProxy() {
 
       {/* Stats Cards (clickable filters) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <button
+        <StatCard
+          label="Total"
+          value={totalCount}
+          icon={LayoutGrid}
+          color="theme-primary"
+          valueClass="text-theme-text"
           onClick={() => setStatusFilter(null)}
-          className="bg-theme-card border border-theme rounded-lg px-4 py-3 transition-all text-left cursor-pointer hover:shadow-md hover:bg-yellow-500/10 hover:border-yellow-500/50"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <LayoutGrid className="w-3.5 h-3.5 text-yellow-400" />
-                <span className="text-[11px] text-theme-text-muted uppercase tracking-wider font-medium">
-                  Total
-                </span>
-              </div>
-              <p className="text-2xl font-bold text-theme-text">{totalCount}</p>
-            </div>
-            <LayoutGrid className="w-6 h-6 text-yellow-400" />
-          </div>
-        </button>
-        <button
+        />
+        <StatCard
+          label="Online"
+          value={runningCount}
+          icon={CheckCircle2}
+          color="green-500"
+          active={statusFilter === "running"}
           onClick={() =>
             setStatusFilter(statusFilter === "running" ? null : "running")
           }
-          className={`bg-theme-card border rounded-lg px-4 py-3 transition-all text-left cursor-pointer hover:shadow-md hover:bg-green-500/10 ${
-            statusFilter === "running"
-              ? "border-green-500 ring-1 ring-green-500/20"
-              : "border-theme hover:border-green-500/50"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-green-400" />
-                <span className="text-[11px] text-theme-text-muted uppercase tracking-wider font-medium">
-                  Online
-                </span>
-              </div>
-              <p className="text-2xl font-bold text-green-400">
-                {runningCount}
-              </p>
-            </div>
-            <CheckCircle2 className="w-6 h-6 text-green-400" />
-          </div>
-        </button>
-        <button
+        />
+        <StatCard
+          label="Unhealthy"
+          value={unhealthyCount}
+          icon={Activity}
+          color="red-500"
+          active={statusFilter === "unhealthy"}
           onClick={() =>
             setStatusFilter(statusFilter === "unhealthy" ? null : "unhealthy")
           }
-          className={`bg-theme-card border rounded-lg px-4 py-3 transition-all text-left cursor-pointer hover:shadow-md hover:bg-red-500/10 ${
-            statusFilter === "unhealthy"
-              ? "border-red-500 ring-1 ring-red-500/20"
-              : "border-theme hover:border-red-500/50"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <Activity className="w-3.5 h-3.5 text-red-400" />
-                <span className="text-[11px] text-theme-text-muted uppercase tracking-wider font-medium">
-                  Unhealthy
-                </span>
-              </div>
-              <p className="text-2xl font-bold text-red-400">
-                {unhealthyCount}
-              </p>
-            </div>
-            <Activity className="w-6 h-6 text-red-400" />
-          </div>
-        </button>
-        <button
+        />
+        <StatCard
+          label="Not Connected"
+          value={notConnectedCount}
+          icon={WifiOff}
+          color="amber-500"
+          active={statusFilter === "not_connected"}
           onClick={() =>
             setStatusFilter(
               statusFilter === "not_connected" ? null : "not_connected",
             )
           }
-          className={`bg-theme-card border rounded-lg px-4 py-3 transition-all text-left cursor-pointer hover:shadow-md hover:bg-amber-500/10 ${
-            statusFilter === "not_connected"
-              ? "border-amber-500 ring-1 ring-amber-500/20"
-              : "border-theme hover:border-amber-500/50"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <WifiOff className="w-3.5 h-3.5 text-amber-400" />
-                <span className="text-[11px] text-theme-text-muted uppercase tracking-wider font-medium">
-                  Not Connected
-                </span>
-              </div>
-              <p className="text-2xl font-bold text-amber-400">
-                {notConnectedCount}
-              </p>
-            </div>
-            <WifiOff className="w-6 h-6 text-amber-400" />
-          </div>
-        </button>
-        <button
+        />
+        <StatCard
+          label="Stopped/Exited"
+          value={stoppedCount}
+          icon={Power}
+          color="theme-primary"
+          valueClass="text-theme-text-muted"
+          active={statusFilter === "stopped"}
           onClick={() =>
             setStatusFilter(statusFilter === "stopped" ? null : "stopped")
           }
-          className={`bg-theme-card border rounded-lg px-4 py-3 transition-all text-left cursor-pointer hover:shadow-md hover:bg-gray-500/10 ${
-            statusFilter === "stopped"
-              ? "border-gray-500 ring-1 ring-gray-500/20"
-              : "border-theme hover:border-gray-500/50"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <Power className="w-3.5 h-3.5 text-theme-text-muted" />
-                <span className="text-[11px] text-theme-text-muted uppercase tracking-wider font-medium">
-                  Stopped/Exited
-                </span>
-              </div>
-              <p className="text-2xl font-bold text-theme-text-muted">
-                {stoppedCount}
-              </p>
-            </div>
-            <Power className="w-6 h-6 text-theme-text-muted" />
-          </div>
-        </button>
-        <button
+        />
+        <StatCard
+          label="Clients"
+          value={Object.values(depsMap).reduce((sum, d) => sum + d.length, 0)}
+          icon={Network}
+          color="purple-500"
+          active={statusFilter === "clients"}
           onClick={() =>
             setStatusFilter(statusFilter === "clients" ? null : "clients")
           }
-          className={`bg-theme-card border rounded-lg px-4 py-3 transition-all text-left cursor-pointer hover:shadow-md hover:bg-purple-500/10 ${
-            statusFilter === "clients"
-              ? "border-purple-500 ring-1 ring-purple-500/20"
-              : "border-theme hover:border-purple-500/50"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <Network className="w-3.5 h-3.5 text-purple-400" />
-                <span className="text-[11px] text-theme-text-muted uppercase tracking-wider font-medium">
-                  Clients
-                </span>
-              </div>
-              <p className="text-2xl font-bold text-purple-400">
-                {Object.values(depsMap).reduce((sum, d) => sum + d.length, 0)}
-              </p>
-            </div>
-            <Network className="w-6 h-6 text-purple-400" />
-          </div>
-        </button>
+        />
       </div>
 
       {/* Provider Tabs */}
