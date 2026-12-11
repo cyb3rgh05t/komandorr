@@ -885,20 +885,7 @@ export default function Sidebar() {
                   // Tab with subtabs
                   const Icon = item.icon;
 
-                  // Check if Plex tab has any subtabs with warning badges (expired invites/users)
-                  const hasPlexBadge =
-                    item.tabName === "plex" &&
-                    (expiredUnusedCount > 0 || expiredUsersCount > 0);
-
-                  // Check if Plex tab has active streams
-                  const hasPlexActivityBadge =
-                    item.tabName === "plex" &&
-                    plexConfigured &&
-                    activeSessions.length > 0;
-
-                  // Check if Services tab has any issues
-                  const hasServicesBadge =
-                    item.tabName === "services" && totalIssues > 0;
+                  // Header badges only for tabs whose subtabs don't show the count themselves
 
                   // Check if Uploader tab has active or failed uploads (show separate badges)
                   const hasActiveUploadsBadge =
@@ -911,25 +898,6 @@ export default function Sidebar() {
                     item.tabName === "autoscan" && autoscanQueueCount > 0;
                   const hasAutoscanErrorBadge =
                     item.tabName === "autoscan" && autoscanErrorCount > 0;
-
-                  // Check if Downloads tab has active or stuck downloads (show separate badges)
-                  const totalActiveDownloads =
-                    downloadCounts.sonarrActive + downloadCounts.radarrActive;
-                  const totalStuckDownloads =
-                    downloadCounts.sonarrStuck + downloadCounts.radarrStuck;
-                  const hasActiveDownloadsBadge =
-                    item.tabName === "downloads" && totalActiveDownloads > 0;
-                  const hasStuckDownloadsBadge =
-                    item.tabName === "downloads" && totalStuckDownloads > 0;
-
-                  // Check if VPN Proxy tab has any error containers
-                  const hasVpnProxyBadge =
-                    item.tabName === "vpnproxy" && vpnErrorCount > 0;
-
-                  // Check if VoD Plex-Sync tab has active streams
-                  const hasVodPlexSyncBadge =
-                    item.tabName === "vodplexsync" &&
-                    plexActivityInstanceCount > 0;
 
                   // Check if Storage tab has any health issues
                   const hasStorageTabBadge =
@@ -973,24 +941,6 @@ export default function Sidebar() {
                         >
                           {item.label}
                         </span>
-                        {(hasPlexBadge || hasServicesBadge) && (
-                          <span
-                            className={`inline-flex items-center justify-center w-5 h-5 text-xs font-bold rounded-full bg-yellow-500 text-black ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            !
-                          </span>
-                        )}{" "}
-                        {hasVpnProxyBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-red-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {vpnErrorCount}
-                          </span>
-                        )}{" "}
                         {hasStorageTabBadge && (
                           <span
                             className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-red-500 text-white ${
@@ -998,24 +948,6 @@ export default function Sidebar() {
                             }`}
                           >
                             {storageIssuesCount}
-                          </span>
-                        )}{" "}
-                        {hasVodPlexSyncBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-green-500 text-black ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {plexActivityInstanceCount}
-                          </span>
-                        )}{" "}
-                        {hasPlexActivityBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-green-500 text-black ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {activeSessions.length}
                           </span>
                         )}
                         {hasActiveUploadsBadge && (
@@ -1052,24 +984,6 @@ export default function Sidebar() {
                             }`}
                           >
                             {autoscanErrorCount}
-                          </span>
-                        )}
-                        {hasActiveDownloadsBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-green-500 text-black ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {totalActiveDownloads}
-                          </span>
-                        )}
-                        {hasStuckDownloadsBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-yellow-500 text-black ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {totalStuckDownloads}
                           </span>
                         )}
                         {hasPosterizarrTabBadge && (
