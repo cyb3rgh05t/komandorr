@@ -1285,6 +1285,28 @@ html[data-theme="streamnet"] .adm-topbar {
   background: #141414;
   border-bottom: 0;
 }
+/* The world map takes the accent colour (its markers fall back to lime otherwise) and has no edge fade:
+   the flat theme turns the fade gradients into visible grey bands. */
+html[data-theme="streamnet"] {
+  --color-primary: var(--theme-primary);
+  --color-primary-rgb: 229, 162, 9;
+}
+html[data-theme="streamnet"] .vpn-map-fade {
+  display: none;
+}
+/* Thin sidebar scrollbar. */
+.adm-sidebar nav::-webkit-scrollbar {
+  width: 4px;
+}
+.adm-sidebar nav::-webkit-scrollbar-thumb {
+  border: 0;
+  border-radius: 4px;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .adm-sidebar nav {
+    scrollbar-width: thin;
+  }
+}
 html[data-theme="streamnet"]::before {
   background: #141414;
 }

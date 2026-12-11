@@ -268,7 +268,7 @@ export default function DashboardVpnMap({ containers = [], vpnInfoMap = {} }) {
 
       {/* Map */}
       <div className="relative flex-1 min-h-0 flex flex-col">
-        <div className="absolute inset-0 pointer-events-none z-10">
+        <div className="vpn-map-fade absolute inset-0 pointer-events-none z-10">
           <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-theme-card/80 to-transparent" />
           <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-theme-card/80 to-transparent" />
           <div className="absolute top-0 left-0 bottom-0 w-4 bg-gradient-to-r from-theme-card/60 to-transparent" />

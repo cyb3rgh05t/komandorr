@@ -36,6 +36,28 @@ import {
 } from "lucide-react";
 import VersionBadge from "../VersionBadge";
 
+// Entries without sub-items get a section header like the groups, so the whole sidebar reads the same.
+function StandaloneItem({ label, isOpen, children }) {
+  return (
+    <div>
+      <div
+        className={`px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-theme-primary whitespace-nowrap overflow-hidden ${
+          isOpen ? "" : "hidden 2xl:block"
+        }`}
+      >
+        {label}
+      </div>
+      <ul
+        className={`mt-1 space-y-1 ${
+          isOpen ? "ml-4" : "ml-4 md:ml-0 2xl:ml-4"
+        }`}
+      >
+        {children}
+      </ul>
+    </div>
+  );
+}
+
 export default function Sidebar() {
   const { t } = useTranslation();
   const location = useLocation();
@@ -1273,7 +1295,8 @@ export default function Sidebar() {
                   const Icon = item.icon;
 
                   return (
-                    <li key={item.label} className="relative group">
+                    <StandaloneItem key={item.label} label={item.label} isOpen={isOpen}>
+                    <li className="relative group">
                       <a
                         href={item.external}
                         target="_blank"
@@ -1284,16 +1307,16 @@ export default function Sidebar() {
                           transition-all duration-200 relative
                           ${
                             isOpen
-                              ? "px-4 py-3"
-                              : "md:px-2 md:py-3 md:justify-center 2xl:px-4 2xl:justify-start"
+                              ? "px-3 py-2"
+                              : "md:px-2 md:py-3 md:justify-center 2xl:px-3 2xl:py-2 2xl:justify-start"
                           }
                           text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary
                         `}
                         title={!isOpen ? item.label : ""}
                       >
-                        <Icon size={20} className="flex-shrink-0" />
+                        <Icon size={18} className="flex-shrink-0" />
                         <span
-                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap ${
+                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap text-sm ${
                             isOpen ? "" : "md:hidden 2xl:block"
                           }`}
                         >
@@ -1307,6 +1330,7 @@ export default function Sidebar() {
                         </div>
                       )}
                     </li>
+                    </StandaloneItem>
                   );
                 } else {
                   // Regular menu item
@@ -1328,7 +1352,8 @@ export default function Sidebar() {
                     isPosterizarr && posterizarrErrorCount > 0;
 
                   return (
-                    <li key={item.path} className="relative group">
+                    <StandaloneItem key={item.path} label={item.label} isOpen={isOpen}>
+                    <li className="relative group">
                       <Link
                         to={item.path}
                         onClick={() => setIsOpen(false)}
@@ -1337,8 +1362,8 @@ export default function Sidebar() {
                           transition-all duration-200 relative
                           ${
                             isOpen
-                              ? "px-4 py-3"
-                              : "md:px-2 md:py-3 md:justify-center 2xl:px-4 2xl:justify-start"
+                              ? "px-3 py-2"
+                              : "md:px-2 md:py-3 md:justify-center 2xl:px-3 2xl:py-2 2xl:justify-start"
                           }
                           ${
                             active
@@ -1348,9 +1373,9 @@ export default function Sidebar() {
                         `}
                         title={!isOpen ? item.label : ""}
                       >
-                        <Icon size={20} className="flex-shrink-0" />
+                        <Icon size={18} className="flex-shrink-0" />
                         <span
-                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap ${
+                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap text-sm ${
                             isOpen ? "" : "md:hidden 2xl:block"
                           }`}
                         >
@@ -1391,6 +1416,7 @@ export default function Sidebar() {
                         </div>
                       )}
                     </li>
+                    </StandaloneItem>
                   );
                 }
               })}
