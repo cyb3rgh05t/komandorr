@@ -26,6 +26,7 @@
 | 14  | `traffic_recovery`  | Traffic Recovery  | 📡✅  | Health Checker  | Traffic fällt unter 95% nach vorherigem High-Alert                                                                          | Alle **60 Sek.** geprüft                                          |
 | 15  | `uploader_failed`   | Uploader Failed   | 📤    | Health Checker  | Uploader-API meldet fehlgeschlagene Jobs (count > 0)                                                                        | Alle **60 Sek.** geprüft, **5 Min. Cooldown**                     |
 | 16  | `posterizarr_error` | Posterizarr Error | 🖼    | Health Checker  | Letzte Posterizarr-Laufzeithistorie hat Error-Count > 0                                                                     | Alle **60 Sek.** geprüft, **1x pro Tag und Instanz** bis Recovery |
+| 19  | `posterizarr_created` | Posterizarr Items Created | 🖼 | Health Checker | Neuer abgeschlossener Posterizarr-Lauf hat Items erstellt (`total_images` > 0); Nachricht mit Instanz, Modus, Laufzeit, Anzahl und Aufschlüsselung | Alle **60 Sek.** geprüft, **1x pro Lauf** (Basis beim ersten Check, kein Alt-Alarm nach Neustart) |
 
 ---
 

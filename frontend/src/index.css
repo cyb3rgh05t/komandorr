@@ -1509,6 +1509,18 @@ html[data-theme="streamnet"] [class*="bg-gradient-to-"][class*="from-"][class*="
   border-color: var(--adm-line);
 }
 
+/* Settings sub-navigation: same states as the main sidebar (grey hover, tinted active with accent text) */
+.adm-subnav-item:hover {
+  background: var(--adm-raised);
+  color: var(--theme-text);
+}
+
+.adm-subnav-active,
+.adm-subnav-active:hover {
+  background: var(--adm-accent-soft);
+  color: var(--theme-primary);
+}
+
 /* Content column */
 .adm-content {
   width: 100%;

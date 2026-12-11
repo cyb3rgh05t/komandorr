@@ -30,6 +30,7 @@ EVENT_TYPES = [
     "traffic_recovery",
     "uploader_failed",
     "posterizarr_error",
+    "posterizarr_created",
     "autoscan_error",
     "autoscan_recovery",
 ]
@@ -52,6 +53,7 @@ EVENT_LABELS = {
     "traffic_recovery": "Traffic Recovery",
     "uploader_failed": "Uploader Failed",
     "posterizarr_error": "Posterizarr Error",
+    "posterizarr_created": "Posterizarr Items Created",
     "autoscan_error": "Autoscan Error",
     "autoscan_recovery": "Autoscan Recovery",
 }
@@ -622,6 +624,46 @@ class NotificationService:
             ],
         )
         return await self._dispatch("posterizarr_error", message)
+
+    async def notify_posterizarr_created(
+        self,
+        instance_name: str,
+        mode: str,
+        runtime: str,
+        total: int,
+        breakdown: Dict[str, int],
+        errors: int = 0,
+    ) -> bool:
+        """A Posterizarr run finished and created at least one item.
+
+        One message per run (the health checker only calls this for a run it has
+        not reported yet), so no cooldown applies.
+        """
+        labels = {
+            "posters": "Posters",
+            "seasons": "Seasons",
+            "backgrounds": "Backgrounds",
+            "titlecards": "Titlecards",
+            "collections": "Collections",
+        }
+        details = ", ".join(
+            f"{labels[key]} {count}"
+            for key, count in breakdown.items()
+            if key in labels and count
+        )
+        message = self._format_message(
+            "🖼",
+            "Posterizarr Items Created",
+            [
+                ("🖥", "Instance", instance_name),
+                ("⚙️", "Mode", mode.capitalize() if mode else "Unknown"),
+                ("⏱", "Runtime", runtime),
+                ("🔢", "Created", str(total)),
+                ("📋", "Details", details),
+                ("❌", "Errors", str(errors) if errors else ""),
+            ],
+        )
+        return await self._dispatch("posterizarr_created", message)
 
     # ── Autoscan events ───────────────────────────────
 

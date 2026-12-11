@@ -461,6 +461,46 @@ class HealthChecker:
                 continue
 
             latest = history_items[0]
+
+            # New finished run that created items: report it once. The first
+            # observation only records the baseline so a restart does not
+            # re-announce an old run.
+            run_key = f"posterizarr_run:{inst_id or inst_name}"
+            run_id = str(latest.get("id") or latest.get("timestamp") or "")
+            total_created = latest.get("total_images", 0) or 0
+            if run_id:
+                previous_run = self._issue_last_notify_day.get(run_key)
+                if previous_run != run_id:
+                    self._issue_last_notify_day[run_key] = run_id
+                    self._save_state()
+                    if previous_run is not None and total_created > 0:
+                        try:
+                            await notification_service.notify_posterizarr_created(
+                                inst_name,
+                                str(latest.get("mode") or ""),
+                                str(
+                                    latest.get("runtime_formatted")
+                                    or latest.get("runtime_seconds")
+                                    or "—"
+                                ),
+                                int(total_created),
+                                {
+                                    key: int(latest.get(key) or 0)
+                                    for key in (
+                                        "posters",
+                                        "seasons",
+                                        "backgrounds",
+                                        "titlecards",
+                                        "collections",
+                                    )
+                                },
+                                int(latest.get("errors") or 0),
+                            )
+                        except Exception as e:
+                            logger.debug(
+                                f"Health checker: Posterizarr created notification failed: {e}"
+                            )
+
             error_count = latest.get("errors", 0) or 0
             if error_count <= 0:
                 continue

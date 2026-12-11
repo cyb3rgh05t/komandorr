@@ -1089,10 +1089,10 @@ export default function Settings() {
                   <button
                     key={tab.id}
                     onClick={() => handleTabSwitch(tab.id)}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition-all whitespace-nowrap lg:w-full lg:justify-start ${
+                    className={`adm-subnav-item flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition-all whitespace-nowrap lg:w-full lg:justify-start ${
                       activeTab === tab.id
-                        ? "bg-theme-primary text-black shadow-lg"
-                        : "text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
+                        ? "adm-subnav-active"
+                        : "text-theme-text-muted"
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
@@ -4427,6 +4427,7 @@ export default function Settings() {
                         traffic_recovery: "bg-cyan-400",
                         uploader_failed: "bg-pink-500",
                         posterizarr_error: "bg-violet-500",
+                        posterizarr_created: "bg-fuchsia-500",
                         autoscan_error: "bg-red-300",
                         autoscan_recovery: "bg-lime-400",
                       };
