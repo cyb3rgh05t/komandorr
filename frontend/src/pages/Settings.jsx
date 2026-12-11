@@ -193,6 +193,7 @@ export default function Settings() {
   const [telegramTesting, setTelegramTesting] = useState(false);
   const [telegramTestingTarget, setTelegramTestingTarget] = useState(null);
   const [telegramCooldown, setTelegramCooldown] = useState(5);
+  const [telegramReportTime, setTelegramReportTime] = useState("23:59");
 
   // Unsaved changes state
   const [pendingChanges, setPendingChanges] = useState(false);
@@ -505,6 +506,7 @@ export default function Settings() {
         setTelegramTargets(data.telegram.targets || []);
         setTelegramEvents(data.telegram.events || {});
         setTelegramCooldown(data.telegram.cooldown_minutes ?? 5);
+        setTelegramReportTime(data.telegram.daily_report_time || "23:59");
       }
       if (evtData.event_types) {
         setTelegramEventTypes(evtData.event_types);
@@ -864,6 +866,7 @@ export default function Settings() {
           targets: telegramTargets,
           events: telegramEvents,
           cooldown_minutes: telegramCooldown,
+          daily_report_time: telegramReportTime || "23:59",
         });
         console.log("Telegram settings saved successfully");
       } catch (telegramError) {
@@ -4158,6 +4161,27 @@ export default function Settings() {
                       <span className="text-xs text-theme-muted">
                         {t("settings.cooldownHelp") ||
                           "Time between duplicate error notifications (0 = no cooldown)"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* ── Daily report time ── */}
+                  <div>
+                    <label className="block text-sm font-medium text-theme-text mb-2">
+                      Daily Stats Time
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="time"
+                        value={telegramReportTime}
+                        onChange={(e) => {
+                          setTelegramReportTime(e.target.value);
+                          setPendingChanges(true);
+                        }}
+                        className="w-32 px-4 py-2 bg-theme-hover backdrop-blur-sm border border-theme hover:border-theme-primary rounded-lg text-theme-text focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
+                      />
+                      <span className="text-xs text-theme-muted">
+                        When the daily stats message is sent (covers 00:00 up to this time, in your timezone)
                       </span>
                     </div>
                   </div>

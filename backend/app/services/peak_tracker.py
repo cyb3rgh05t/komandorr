@@ -9,6 +9,7 @@ independent of any frontend/browser being open.
 import asyncio
 from datetime import datetime, timezone
 from app.utils.logger import logger
+from app.utils.localtime import local_date_str
 
 
 def record_peak(count: int) -> None:
@@ -33,7 +34,7 @@ def record_peak(count: int) -> None:
             stats.last_updated = now  # type: ignore
             updated = True
 
-        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        today = local_date_str()
         daily = db_session.query(DailyPeakDB).filter(DailyPeakDB.date == today).first()
         if not daily:
             daily = DailyPeakDB(date=today, peak_concurrent=count, updated_at=now)

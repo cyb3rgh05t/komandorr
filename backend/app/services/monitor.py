@@ -1,6 +1,6 @@
 import httpx
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Dict, TYPE_CHECKING
 from sqlalchemy import desc
 from app.models.service import (
@@ -19,6 +19,10 @@ from app.database import (
 )
 from app.utils.logger import logger
 from app.services.notifications import notification_service
+
+# Response/traffic/storage measurements are kept for a little over a day so the
+# daily report can cover a full 00:00-24:00 window.
+HISTORY_RETENTION_HOURS = 25
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -375,6 +379,10 @@ class ServiceMonitor:
         """Save or update a single service in the database"""
         session = db.get_session()
         try:
+            history_cutoff = datetime.now(timezone.utc).replace(
+                tzinfo=None
+            ) - timedelta(hours=HISTORY_RETENTION_HOURS)
+
             # Helper to convert aware datetime to naive UTC
             def to_naive_utc(dt):
                 if dt is None:
@@ -477,16 +485,11 @@ class ServiceMonitor:
                         )
                         session.add(history_entry)
 
-                # Clean up old history (keep last 1000 points in DB)
-                old_entries = (
-                    session.query(ResponseHistoryDB)
-                    .filter(ResponseHistoryDB.service_id == service.id)
-                    .order_by(desc(ResponseHistoryDB.timestamp))
-                    .offset(1000)
-                    .all()
-                )
-                for entry in old_entries:
-                    session.delete(entry)
+                # Keep a little over 24 hours so a full day can be reported
+                session.query(ResponseHistoryDB).filter(
+                    ResponseHistoryDB.service_id == service.id,
+                    ResponseHistoryDB.timestamp < history_cutoff,
+                ).delete(synchronize_session=False)
 
             # Save new traffic history points
             if service.traffic_history:
@@ -521,16 +524,10 @@ class ServiceMonitor:
                         )
                         session.add(traffic_entry)
 
-                # Clean up old traffic history (keep last 1000 points in DB)
-                old_traffic = (
-                    session.query(TrafficHistoryDB)
-                    .filter(TrafficHistoryDB.service_id == service.id)
-                    .order_by(desc(TrafficHistoryDB.timestamp))
-                    .offset(1000)
-                    .all()
-                )
-                for entry in old_traffic:
-                    session.delete(entry)
+                session.query(TrafficHistoryDB).filter(
+                    TrafficHistoryDB.service_id == service.id,
+                    TrafficHistoryDB.timestamp < history_cutoff,
+                ).delete(synchronize_session=False)
 
             # Save new storage history points
             if service.storage_history:
@@ -569,16 +566,10 @@ class ServiceMonitor:
                         )
                         session.add(storage_entry)
 
-                # Clean up old storage history (keep last 1000 points in DB)
-                old_storage = (
-                    session.query(StorageHistoryDB)
-                    .filter(StorageHistoryDB.service_id == service.id)
-                    .order_by(desc(StorageHistoryDB.timestamp))
-                    .offset(1000)
-                    .all()
-                )
-                for entry in old_storage:
-                    session.delete(entry)
+                session.query(StorageHistoryDB).filter(
+                    StorageHistoryDB.service_id == service.id,
+                    StorageHistoryDB.timestamp < history_cutoff,
+                ).delete(synchronize_session=False)
 
             session.commit()
             logger.debug(f"Saved service {service.name} to database")

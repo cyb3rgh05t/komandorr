@@ -9,6 +9,7 @@ from typing import Optional, cast, Dict, Any, List
 from datetime import datetime, timezone, timedelta
 
 from app.utils.logger import logger
+from app.utils.localtime import local_date_str
 from app.database import db, PlexStatsDB, DailyPeakDB
 from app.services.redis_cache import cache_get, cache_set, cache_delete
 
@@ -1070,7 +1071,7 @@ async def update_peak_concurrent(request: UpdatePeakRequest):
                     stats.last_updated = datetime.now(timezone.utc).replace(tzinfo=None)  # type: ignore
 
             # Also track daily peak
-            today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            today = local_date_str()
             daily = session.query(DailyPeakDB).filter(DailyPeakDB.date == today).first()
             if not daily:
                 daily = DailyPeakDB(
@@ -1115,9 +1116,7 @@ async def get_daily_peaks(days: int = 30):
         try:
             query = session.query(DailyPeakDB)
             if days > 0:
-                cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).strftime(
-                    "%Y-%m-%d"
-                )
+                cutoff = local_date_str(days_ago=days)
                 query = query.filter(DailyPeakDB.date >= cutoff)
             peaks = query.order_by(DailyPeakDB.date.asc()).all()
             return [{"date": p.date, "peak": p.peak_concurrent} for p in peaks]

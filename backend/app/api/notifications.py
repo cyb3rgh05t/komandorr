@@ -40,6 +40,7 @@ class TelegramSettings(BaseModel):
     targets: List[TelegramTarget] = []
     events: Dict[str, EventConfig] = {}
     cooldown_minutes: int = 5
+    daily_report_time: str = "23:59"
 
 
 class TelegramSettingsResponse(BaseModel):
@@ -128,6 +129,18 @@ def _migrate_legacy_config(telegram_config: dict) -> dict:
     return telegram_config
 
 
+def _normalize_time(value: str) -> str:
+    """Return HH:MM (24h); fall back to the default for anything unparsable."""
+    try:
+        hour, minute = str(value).strip().split(":")
+        hour, minute = int(hour), int(minute)
+        if 0 <= hour <= 23 and 0 <= minute <= 59:
+            return f"{hour:02d}:{minute:02d}"
+    except ValueError:
+        pass
+    return "23:59"
+
+
 def _build_response(telegram_config: dict) -> TelegramSettingsResponse:
     """Build a masked response from raw config."""
     config = _migrate_legacy_config(dict(telegram_config))
@@ -157,6 +170,7 @@ def _build_response(telegram_config: dict) -> TelegramSettingsResponse:
             targets=targets,
             events=events,
             cooldown_minutes=config.get("cooldown_minutes", 5),
+            daily_report_time=config.get("daily_report_time", "23:59"),
         )
     )
 
@@ -227,6 +241,7 @@ async def update_telegram_settings(
         "targets": targets,
         "events": events,
         "cooldown_minutes": max(0, settings.cooldown_minutes),
+        "daily_report_time": _normalize_time(settings.daily_report_time),
     }
 
     config["notifications"]["telegram"] = new_telegram
