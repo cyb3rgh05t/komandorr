@@ -83,6 +83,7 @@ class HealthChecker:
                     self._check_storage(),
                     self._check_uploader(),
                     self._check_traffic(),
+                    self._check_daily_report(),
                     return_exceptions=True,
                 )
             except asyncio.CancelledError:
@@ -842,6 +843,113 @@ class HealthChecker:
                         )
                     except Exception:
                         pass
+
+    # ── Daily stats ────────────────────────────────────────────────
+
+    DAILY_REPORT_DEFAULT_TIME = "23:59"
+
+    def _daily_report_time(self) -> tuple[int, int]:
+        raw = notification_service.get_config().get("daily_report_time")
+        try:
+            hour, minute = str(raw or self.DAILY_REPORT_DEFAULT_TIME).split(":")
+            return min(23, max(0, int(hour))), min(59, max(0, int(minute)))
+        except ValueError:
+            return 23, 59
+
+    async def _check_daily_report(self):
+        """Send the dashboard's numbers for today (00:00 to the report time) once per day.
+
+        The default 23:59 keeps the report inside the same calendar day, so the
+        uploader's "completed today" counter is still valid. If the backend was
+        down at that minute the report goes out at the next check of the same day.
+        """
+        from datetime import datetime
+        from app.services import daily_report
+
+        tz = notification_service._get_tz()
+        now = datetime.now(tz)
+        hour, minute = self._daily_report_time()
+        if (now.hour, now.minute) < (hour, minute):
+            return
+
+        date_key = now.strftime("%Y-%m-%d")
+        gate_key = "daily_report:last"
+        if self._issue_last_notify_day.get(gate_key) == date_key:
+            return
+        # Mark first: a failing send must not repeat every minute.
+        self._issue_last_notify_day[gate_key] = date_key
+        self._save_state()
+
+        if not notification_service._get_targets_for_event("daily_stats"):
+            self._snapshot_traffic(daily_report.collect_traffic_totals())
+            return
+
+        fields: list[tuple[str, str, str]] = []
+
+        plex = daily_report.collect_plex_stats(now)
+        if plex is not None:
+            lines = daily_report.format_plex_lines(plex)
+            fields += [
+                ("▶️", "Plays", lines["plays"]),
+                ("⏱", "Watch time", lines["watch_time"]),
+                ("👥", "Active users", lines["active_users"]),
+                ("🏆", "Top user", lines["top_user"]),
+                ("🎬", "Top title", lines["top_title"]),
+                ("📈", "Peak streams", lines["peak"]),
+                ("✉️", "Invites created", str(plex["invites_created"] or "")),
+                ("➕", "Users added", str(plex["users_added"] or "")),
+            ]
+
+        svc = daily_report.collect_service_stats(now)
+        if svc["total"]:
+            status = f"{svc['online']}/{svc['total']} online"
+            if svc["problem"]:
+                status += f", {svc['problem']} problem"
+            if svc["offline"]:
+                status += f", {svc['offline']} offline"
+            fields.append(("🖥", "Services", status))
+            if svc["not_online"]:
+                fields.append(("⚠️", "Not online", ", ".join(svc["not_online"][:8])))
+            if svc["avg_ms"] is not None:
+                fields.append(("⚡", "Avg response", f"{svc['avg_ms']:.0f} ms"))
+
+        traffic = self._traffic_since_last_report(daily_report.collect_traffic_totals())
+        if traffic:
+            up, down = traffic
+            fields.append(("📡", "Traffic", f"↑ {up:.1f} GB · ↓ {down:.1f} GB"))
+
+        uploaded = await daily_report.collect_uploader_completed()
+        if uploaded is not None:
+            fields.append(("📤", "Uploads completed", str(uploaded)))
+
+        try:
+            await notification_service.notify_daily_stats(date_key, fields)
+        except Exception as e:
+            logger.debug(f"Health checker: daily stats notification failed: {e}")
+
+    def _snapshot_traffic(self, totals: dict) -> None:
+        for service_id, (up, down) in totals.items():
+            self._issue_last_notify_day[f"daily_traffic:{service_id}"] = f"{up}|{down}"
+        self._save_state()
+
+    def _traffic_since_last_report(self, totals: dict) -> tuple[float, float] | None:
+        """Summed upload/download deltas of the cumulative counters since the previous report."""
+        up_sum = down_sum = 0.0
+        seen = False
+        for service_id, (up, down) in totals.items():
+            previous = self._issue_last_notify_day.get(f"daily_traffic:{service_id}")
+            if previous:
+                try:
+                    prev_up, prev_down = (float(v) for v in previous.split("|"))
+                except ValueError:
+                    continue
+                # A counter that went down was reset (reboot): skip that service.
+                if up >= prev_up and down >= prev_down:
+                    up_sum += up - prev_up
+                    down_sum += down - prev_down
+                    seen = True
+        self._snapshot_traffic(totals)
+        return (up_sum, down_sum) if seen else None
 
 
 health_checker = HealthChecker()

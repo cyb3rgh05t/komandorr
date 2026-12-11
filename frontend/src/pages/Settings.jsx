@@ -4428,6 +4428,7 @@ export default function Settings() {
                         uploader_failed: "bg-pink-500",
                         posterizarr_error: "bg-violet-500",
                         posterizarr_created: "bg-fuchsia-500",
+                        daily_stats: "bg-sky-400",
                         autoscan_error: "bg-red-300",
                         autoscan_recovery: "bg-lime-400",
                       };
@@ -4442,6 +4443,7 @@ export default function Settings() {
                         uploader: "Uploader",
                         posterizarr: "Posterizarr",
                         autoscan: "Autoscan",
+                        daily: "Reports",
                       };
                       const eventGroups = [];
                       telegramEventTypes.forEach((evt) => {

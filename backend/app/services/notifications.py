@@ -33,6 +33,7 @@ EVENT_TYPES = [
     "posterizarr_created",
     "autoscan_error",
     "autoscan_recovery",
+    "daily_stats",
 ]
 
 # Human-readable labels for events (used in messages / UI)
@@ -56,6 +57,7 @@ EVENT_LABELS = {
     "posterizarr_created": "Posterizarr Items Created",
     "autoscan_error": "Autoscan Error",
     "autoscan_recovery": "Autoscan Recovery",
+    "daily_stats": "Daily Stats",
 }
 
 
@@ -692,6 +694,15 @@ class NotificationService:
             ],
         )
         return await self._dispatch("autoscan_recovery", message)
+
+    # ── Daily stats ───────────────────────────────────────────────
+
+    async def notify_daily_stats(
+        self, date_label: str, fields: list[tuple[str, str, str]]
+    ) -> bool:
+        """Daily digest of the dashboard numbers; sent once per day by the health checker."""
+        message = self._format_message("📊", f"Daily Stats · {date_label}", fields)
+        return await self._dispatch("daily_stats", message)
 
     # ── status tracking (unchanged) ──────────────────────────────
 
