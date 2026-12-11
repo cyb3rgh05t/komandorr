@@ -1063,7 +1063,7 @@ export default function Sidebar() {
 
                       {/* Subtabs: always shown (when the sidebar is open, or on 2xl+ screens) */}
                       <ul
-                        className={`mt-1 ml-4 space-y-1 border-l border-theme-border transition-all ${
+                        className={`mt-1 ml-4 space-y-1 transition-all ${
                           isOpen ? "" : "hidden 2xl:block"
                         }`}
                       >
