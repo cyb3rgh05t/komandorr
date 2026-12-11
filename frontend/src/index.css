@@ -507,35 +507,35 @@
   --plex-poster-unwatched: #d8ed18;
 }
 
-/* StreamNet Theme (warm dark brown + amber, colors of the StreamNet admin panel) */
+/* StreamNet Theme (neutral dark grey + amber, the palette of the Nimbus and StreamNet admin panels) */
 [data-theme="streamnet"] {
   --theme-primary: #e5a209;
-  --theme-primary-hover: #ce8017;
-  --theme-accent: #f2b84b;
-  --theme-bg: #0e0d0c;
-  --theme-bg-dark: #0a0908;
-  --theme-bg-card: #1c1916;
-  --theme-bg-hover: #2a251f;
-  --theme-border: #2f2a24;
-  --theme-text: #f5f0e8;
-  --theme-text-muted: #9c8f7f;
+  --theme-primary-hover: #f4bd3f;
+  --theme-accent: #f4bd3f;
+  --theme-bg: #141414;
+  --theme-bg-dark: #0f0f0f;
+  --theme-bg-card: #1f1f1f;
+  --theme-bg-hover: #292929;
+  --theme-border: #3a3a3a;
+  --theme-text: #f5f5f5;
+  --theme-text-muted: #a3a3a3;
   --theme-text-hover: #ffffff;
 
   /* Extended Variables */
   --button-color: #e5a209;
-  --button-color-hover: #ce8017;
-  --button-text: #17110a;
-  --button-text-hover: #17110a;
+  --button-color-hover: #f4bd3f;
+  --button-text: #141414;
+  --button-text-hover: #141414;
   --link-color: #e5a209;
-  --link-color-hover: #f2b84b;
-  --label-text-color: #17110a;
-  --modal-bg-color: #1c1916;
-  --modal-header-color: #241f1a;
-  --modal-footer-color: #241f1a;
-  --drop-down-menu-bg: #241f1a;
+  --link-color-hover: #f4bd3f;
+  --label-text-color: #141414;
+  --modal-bg-color: #1f1f1f;
+  --modal-header-color: #292929;
+  --modal-footer-color: #292929;
+  --drop-down-menu-bg: #292929;
   --accent-color: 229, 162, 9;
   --accent-color-hover: rgba(229, 162, 9, 0.8);
-  --arr-queue-color: #68d89b;
+  --arr-queue-color: #22c55e;
   --plex-poster-unwatched: #e5a209;
 }
 
@@ -1110,15 +1110,15 @@ select:-internal-autofill-selected {
 }
 
 /* ========================================
-   ADMIN PANEL DESIGN SYSTEM (StreamNet admin style)
-   Layered dark surfaces, accent-tinted details, a 3px accent bar on the
-   active nav item, gradient metric cards and monospace values. Everything is
-   derived from the existing theme variables so all themes keep working; the
-   "plex" theme gives the amber look of the original admin panel.
+   ADMIN PANEL DESIGN SYSTEM (Nimbus / StreamNet admin style)
+   Flat dark surfaces with a solid grey hairline, accent-coloured details, a
+   tinted active nav item, flat metric cards and monospace values. No glow, no
+   gradient fills. Everything is derived from the existing theme variables so
+   all themes keep working; the "streamnet" theme carries the exact palette.
    ======================================== */
 
 :root {
-  --adm-line: color-mix(in srgb, var(--theme-text) 9%, transparent);
+  --adm-line: var(--theme-border);
   --adm-line-strong: color-mix(in srgb, var(--theme-primary) 40%, transparent);
   --adm-sidebar: color-mix(
     in srgb,
@@ -1175,18 +1175,18 @@ body {
   background: transparent;
 }
 
-/* Radii: 6 / 8 / 12 / 14 */
+/* Radii: 8 / 12 / 16 */
 .rounded-md {
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .rounded-lg {
-  border-radius: 8px;
+  border-radius: 12px;
 }
 .rounded-xl {
   border-radius: 12px;
 }
 .rounded-2xl {
-  border-radius: 14px;
+  border-radius: 16px;
 }
 
 /* Surfaces: flat, hairline border, no shadow, no blur. */
@@ -1223,7 +1223,7 @@ textarea {
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 textarea,
 select {
-  border-radius: 6px;
+  border-radius: 8px;
   transition:
     border-color 0.15s var(--adm-ease),
     box-shadow 0.15s var(--adm-ease);
@@ -1262,8 +1262,21 @@ table tbody tr:hover > td {
 /* Modals / dialogs */
 .bg-modal {
   border: 1px solid var(--adm-line);
-  border-radius: 14px;
+  border-radius: 16px;
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+
+/* The streamnet theme has no glow: shadows, tinted gradient cards and drop shadows are flat. Solid
+   gradient bars (progress bars) have no "/" opacity colours and keep their look. */
+html[data-theme="streamnet"] [class*="shadow-"]:not(.shadow-none):not(.bg-modal) {
+  box-shadow: none !important;
+}
+html[data-theme="streamnet"] [class*="drop-shadow"] {
+  filter: none !important;
+}
+html[data-theme="streamnet"] [class*="bg-gradient-to-"][class*="from-"][class*="/"] {
+  background-image: none !important;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 /* Reusable helpers */
@@ -1295,9 +1308,9 @@ table tbody tr:hover > td {
   min-height: 28px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid rgba(104, 216, 155, 0.3);
-  color: #68d89b;
-  background: rgba(104, 216, 155, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  color: #22c55e;
+  background: rgba(34, 197, 94, 0.1);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1308,7 +1321,6 @@ table tbody tr:hover > td {
   height: 6px;
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 0 3px rgba(104, 216, 155, 0.18);
   animation: admPulse 2s ease-in-out infinite;
 }
 
@@ -1326,25 +1338,21 @@ table tbody tr:hover > td {
 .adm-clock {
   padding: 6px 10px;
   border: 1px solid var(--adm-line);
-  border-radius: 6px;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--theme-bg-dark) 45%, transparent);
   font-size: 11px;
   color: var(--theme-primary);
 }
 
-/* Panel: surface with a 3px accent edge on the left and a soft accent wash */
+/* Panel: surface with a 3px accent edge on the left, no wash */
 .adm-panel {
   border-color: color-mix(in srgb, var(--theme-primary) 18%, transparent);
   border-left-width: 3px;
   border-left-color: var(--adm-line-strong);
-  background-image: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--theme-primary) 9%, transparent),
-    transparent 40%
-  );
 }
 
-/* Metric card: accent-tinted gradient with a corner detail */
+/* Metric card: flat surface with an accent-tinted border. The background wash and the corner
+   detail are switched off (the elements stay, the markup uses them). */
 .adm-metric {
   border-color: color-mix(in srgb, var(--theme-primary) 24%, transparent);
   border-top-color: color-mix(in srgb, var(--theme-primary) 42%, transparent);
@@ -1358,27 +1366,9 @@ table tbody tr:hover > td {
   transform: translateY(-2px);
 }
 
-.adm-metric-bg {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, currentColor 15%, transparent),
-    color-mix(in srgb, currentColor 4.5%, transparent) 56%,
-    transparent
-  );
-}
-
+.adm-metric-bg,
 .adm-metric-corner {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 0 0 0 100%;
-  background: color-mix(in srgb, currentColor 11%, transparent);
-  pointer-events: none;
+  display: none;
 }
 
 .adm-metric-icon {
@@ -1387,7 +1377,7 @@ table tbody tr:hover > td {
   flex: none;
   width: 34px;
   height: 34px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
@@ -1441,11 +1431,11 @@ table tbody tr:hover > td {
   color: var(--theme-text);
 }
 
-/* Active nav item: tinted fill, 3px accent bar, accent icon */
+/* Active nav item: tinted fill and accent text/icon (as in the Nimbus panel) */
 .adm-sidebar .bg-theme-primary.text-black {
   background: var(--adm-accent-soft) !important;
-  color: var(--theme-text) !important;
-  box-shadow: inset 3px 0 0 var(--theme-primary);
+  color: var(--theme-primary) !important;
+  box-shadow: none;
 }
 
 .adm-sidebar .bg-theme-primary.text-black svg {
