@@ -42,7 +42,7 @@ function LoginScreen({ onLoginSuccess }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-theme-bg-dark via-theme-bg to-theme-bg-dark flex items-center justify-center px-4">
+    <div className="login-screen min-h-screen bg-gradient-to-br from-theme-bg-dark via-theme-bg to-theme-bg-dark flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         {/* Logo/Header */}
         <div className="text-center mb-8">
@@ -133,7 +133,7 @@ function LoginScreen({ onLoginSuccess }) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 px-4 flex items-center justify-center gap-2 sm:px-4 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm"
+              className="w-full py-3 px-4 flex items-center justify-center gap-2 sm:px-4 bg-theme-primary hover:bg-theme-primary-hover border border-theme-primary rounded-lg text-sm font-semibold text-[#141414] transition-all disabled:opacity-70"
             >
               {loading ? (
                 <>
@@ -151,9 +151,15 @@ function LoginScreen({ onLoginSuccess }) {
         </div>
 
         {/* Footer */}
-        <div className="text-center mt-6">
+        <div className="text-center mt-6 space-y-1">
           <p className="text-xs text-theme-text-muted">
             Protected by Basic Authentication
+          </p>
+          <p className="text-xs text-theme-text-muted leading-relaxed">
+            © 2014 – {new Date().getFullYear()}
+            <br />
+            Developed with <span className="text-red-500">♥</span> by
+            cyb3rgh05t
           </p>
         </div>
       </div>

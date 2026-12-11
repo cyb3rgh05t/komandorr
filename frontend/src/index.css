@@ -1133,6 +1133,15 @@ select:-internal-autofill-selected {
   --adm-mono: Consolas, ui-monospace, "SF Mono", Menlo, monospace;
 }
 
+/* Inter is bundled so the three panels (Cloud, NZBStreamer, Komandorr) render the same font everywhere. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+}
+
 body {
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
@@ -1266,9 +1275,30 @@ table tbody tr:hover > td {
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
 }
 
-/* The streamnet theme: the page and sidebar are #1f1f1f, cards are the darker #141414. */
+/* The streamnet theme: the viewport is #141414, the page content sits in a #1f1f1f container (like the
+   other two panels), the sidebar is #1f1f1f and cards are the darker #141414. */
 html[data-theme="streamnet"] {
   --adm-sidebar: var(--theme-bg);
+}
+html[data-theme="streamnet"]::before {
+  background: #141414;
+}
+html[data-theme="streamnet"] .adm-content {
+  width: calc(100% - 32px);
+  margin: 16px auto;
+  background: var(--theme-bg);
+  border: 1px solid var(--adm-line);
+  border-radius: 16px;
+}
+@media (max-width: 767px) {
+  html[data-theme="streamnet"] .adm-content {
+    width: calc(100% - 16px);
+    margin: 8px auto;
+  }
+}
+html[data-theme="streamnet"] .login-screen {
+  background-image: none;
+  background-color: #141414;
 }
 
 /* The streamnet theme has no glow: shadows, tinted gradient cards and drop shadows are flat. Solid
