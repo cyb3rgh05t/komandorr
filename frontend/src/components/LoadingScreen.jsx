@@ -34,7 +34,7 @@ function LoadingScreen() {
   }, []);
 
   return (
-    <div className="min-h-screen w-full bg-gradient-to-br from-theme-bg-dark via-theme-bg to-theme-bg-dark flex flex-col items-center pt-32 px-4">
+    <div className="loading-screen min-h-screen w-full bg-gradient-to-br from-theme-bg-dark via-theme-bg to-theme-bg-dark flex flex-col items-center pt-32 px-4">
       <style>{`
         @keyframes ringPulse {
           0%, 100% {

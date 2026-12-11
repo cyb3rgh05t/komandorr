@@ -1324,9 +1324,15 @@ html[data-theme="streamnet"] .adm-content {
     margin: 8px auto;
   }
 }
-html[data-theme="streamnet"] .login-screen {
+html[data-theme="streamnet"] .login-screen,
+html[data-theme="streamnet"] .loading-screen {
   background-image: none;
   background-color: #141414;
+}
+
+/* Decorative corner glows (a blurred gradient circle) are dropped in the flat theme. */
+html[data-theme="streamnet"] [class*="bg-gradient-to-"][class*="blur-"] {
+  display: none !important;
 }
 
 /* The streamnet theme has no glow: shadows, tinted gradient cards and drop shadows are flat. Solid

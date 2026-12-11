@@ -4068,10 +4068,8 @@ export default function Settings() {
                   </p>
                 </div>
               </div>
-              <div className="group bg-theme-card border border-theme rounded-xl p-4 sm:p-6 space-y-5 shadow-lg hover:shadow-xl hover:border-theme-primary/50 transition-all duration-300 relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-theme-primary/5 to-transparent rounded-full blur-2xl -mr-16 -mt-16 group-hover:from-theme-primary/10 transition-all duration-300" />
-
-                <div className="relative space-y-5">
+              <div className="space-y-4">
+                <div className="bg-theme-card border border-theme rounded-xl p-4 sm:p-6 space-y-5">
                   {/* Enable Toggle */}
                   <div className="flex items-center justify-between p-3 bg-theme-hover border border-theme rounded-lg">
                     <div>
@@ -4102,6 +4100,7 @@ export default function Settings() {
                     </button>
                   </div>
 
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                   {/* Bot Token */}
                   <div>
                     <label className="block text-sm font-medium text-theme-text mb-2">
@@ -4136,6 +4135,36 @@ export default function Settings() {
                     </p>
                   </div>
 
+                  {/* ── Cooldown ── */}
+                  <div>
+                    <label className="block text-sm font-medium text-theme-text mb-2">
+                      {t("settings.cooldownMinutes") ||
+                        "Notification Cooldown (minutes)"}
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="number"
+                        min="0"
+                        max="1440"
+                        value={telegramCooldown}
+                        onChange={(e) => {
+                          setTelegramCooldown(
+                            Math.max(0, parseInt(e.target.value) || 0),
+                          );
+                          setPendingChanges(true);
+                        }}
+                        className="w-28 px-4 py-2 bg-theme-hover backdrop-blur-sm border border-theme hover:border-theme-primary rounded-lg text-theme-text focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
+                      />
+                      <span className="text-xs text-theme-muted">
+                        {t("settings.cooldownHelp") ||
+                          "Time between duplicate error notifications (0 = no cooldown)"}
+                      </span>
+                    </div>
+                  </div>
+                  </div>
+                </div>
+
+                <div className="bg-theme-card border border-theme rounded-xl p-4 sm:p-6">
                   {/* ── Chat Targets ── */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -4322,36 +4351,11 @@ export default function Settings() {
                       </div>
                     ))}
                   </div>
+                </div>
 
-                  {/* ── Cooldown ── */}
-                  <div className="pt-2">
-                    <label className="block text-sm font-medium text-theme-text mb-2">
-                      {t("settings.cooldownMinutes") ||
-                        "Notification Cooldown (minutes)"}
-                    </label>
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="number"
-                        min="0"
-                        max="1440"
-                        value={telegramCooldown}
-                        onChange={(e) => {
-                          setTelegramCooldown(
-                            Math.max(0, parseInt(e.target.value) || 0),
-                          );
-                          setPendingChanges(true);
-                        }}
-                        className="w-28 px-4 py-2 bg-theme-hover backdrop-blur-sm border border-theme hover:border-theme-primary rounded-lg text-theme-text focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                      />
-                      <span className="text-xs text-theme-muted">
-                        {t("settings.cooldownHelp") ||
-                          "Time between duplicate error notifications (0 = no cooldown)"}
-                      </span>
-                    </div>
-                  </div>
-
+                <div className="bg-theme-card border border-theme rounded-xl p-4 sm:p-6 space-y-5">
                   {/* ── Event Routing ── */}
-                  <div className="space-y-3 pt-2">
+                  <div className="space-y-4">
                     <div className="flex items-center justify-between gap-3 flex-wrap">
                       <div>
                         <span className="text-sm font-medium text-theme-text">
@@ -4426,9 +4430,38 @@ export default function Settings() {
                         autoscan_error: "bg-red-300",
                         autoscan_recovery: "bg-lime-400",
                       };
+                      const groupLabels = {
+                        service: "Services",
+                        invite: "Invites & Users",
+                        user: "Invites & Users",
+                        storage: "Storage",
+                        vpn: "VPN",
+                        nfs: "NFS",
+                        traffic: "Traffic",
+                        uploader: "Uploader",
+                        posterizarr: "Posterizarr",
+                        autoscan: "Autoscan",
+                      };
+                      const eventGroups = [];
+                      telegramEventTypes.forEach((evt) => {
+                        const key = evt.id.split("_")[0];
+                        const label = groupLabels[key] || "Other";
+                        let group = eventGroups.find((g) => g.label === label);
+                        if (!group) {
+                          group = { label, events: [] };
+                          eventGroups.push(group);
+                        }
+                        group.events.push(evt);
+                      });
                       return (
-                        <div className="flex flex-col gap-2">
-                          {telegramEventTypes.map((evt) => {
+                        <div className="space-y-5">
+                          {eventGroups.map((group) => (
+                            <div key={group.label} className="space-y-2">
+                              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-theme-primary">
+                                {group.label}
+                              </p>
+                              <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-2">
+                          {group.events.map((evt) => {
                             const evtCfg = telegramEvents[evt.id] || {
                               enabled: false,
                               targets: [],
@@ -4437,10 +4470,10 @@ export default function Settings() {
                             return (
                               <div
                                 key={evt.id}
-                                className={`bg-theme-card border rounded-xl px-3 sm:px-4 py-3 transition-all ${
+                                className={`bg-theme-hover border rounded-lg px-3 sm:px-4 py-3 transition-all ${
                                   evtCfg.enabled
-                                    ? "border-theme hover:border-theme-primary/40 shadow-sm"
-                                    : "border-theme/60 opacity-60 hover:opacity-80"
+                                    ? "border-theme hover:border-theme-primary/40"
+                                    : "border-theme opacity-60 hover:opacity-80"
                                 }`}
                               >
                                 {/* Header row: dot + label + toggle */}
@@ -4521,7 +4554,7 @@ export default function Settings() {
                                             className={`px-2 py-0.5 text-[11px] rounded-md border transition-all ${
                                               selected
                                                 ? "bg-theme-primary/20 border-theme-primary text-theme-primary font-medium"
-                                                : "bg-theme-hover border-theme/60 text-theme-text-muted hover:border-theme-primary/50"
+                                                : "bg-theme-card border-theme text-theme-text-muted hover:border-theme-primary/50"
                                             }`}
                                           >
                                             {tgt.label || tgt.chat_id}
@@ -4541,6 +4574,9 @@ export default function Settings() {
                               </div>
                             );
                           })}
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       );
                     })()}
@@ -4677,7 +4713,7 @@ export default function Settings() {
                       {arrInstances.map((inst, idx) => (
                         <div
                           key={inst.id || idx}
-                          className="p-4 bg-theme-hover border border-theme rounded-lg"
+                          className="p-4 bg-theme-card border border-theme rounded-lg"
                         >
                           <div className="flex items-center justify-between mb-3">
                             <div className="flex items-center gap-2">
@@ -4922,7 +4958,7 @@ export default function Settings() {
                     {showAddArr || arrInstances.length === 0 ? (
                       <div
                         ref={addArrRef}
-                        className="p-4 bg-theme-hover border border-theme rounded-lg space-y-3"
+                        className="p-4 bg-theme-card border border-theme rounded-lg space-y-3"
                       >
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
