@@ -937,7 +937,13 @@ export default function Sidebar() {
                         `}
                         title={!isOpen ? item.label : ""}
                       >
-                        <Icon size={20} className="flex-shrink-0" />
+                        {/* No icon in the open sidebar; the collapsed (icon-only) sidebar needs it. */}
+                        <Icon
+                          size={20}
+                          className={`flex-shrink-0 ${
+                            isOpen ? "hidden" : "md:block 2xl:hidden"
+                          }`}
+                        />
                         <span
                           className={`flex-1 transition-all overflow-hidden whitespace-nowrap text-left text-xs font-semibold uppercase tracking-wider ${
                             isOpen ? "" : "md:hidden 2xl:block"

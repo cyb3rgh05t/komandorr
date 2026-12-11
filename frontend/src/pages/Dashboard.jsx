@@ -470,17 +470,11 @@ export default function Dashboard() {
             <>
               <button
                 onClick={() => setShowCustomizeMenu(!showCustomizeMenu)}
-                className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm"
+                className="flex items-center justify-center p-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg transition-all"
                 title={t("dashboard.customize")}
+                aria-label={t("dashboard.customize")}
               >
-                <Settings
-                  size={16}
-                  sm:size={18}
-                  className="text-theme-primary"
-                />
-                <span className="text-xs sm:text-sm hidden sm:inline">
-                  {t("dashboard.customize")}
-                </span>
+                <Settings size={18} className="text-theme-primary" />
               </button>
               <button
                 onClick={async () => {
@@ -492,28 +486,28 @@ export default function Dashboard() {
                   }
                 }}
                 disabled={manualRefreshing}
-                className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center justify-center p-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                title={
+                  manualRefreshing
+                    ? t("common.refreshing", "Refreshing")
+                    : t("service.checkNow")
+                }
+                aria-label={t("service.checkNow")}
               >
                 <RefreshCw
-                  size={16}
+                  size={18}
                   className={`text-theme-primary transition-transform duration-500 ${
                     manualRefreshing ? "animate-spin" : ""
                   }`}
                 />
-                <span className="text-xs sm:text-sm">
-                  {manualRefreshing
-                    ? t("common.refreshing", "Refreshing")
-                    : t("service.checkNow")}
-                </span>
               </button>
               <button
                 onClick={() => setShowModal(true)}
-                className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm"
+                className="flex items-center justify-center p-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg transition-all"
+                title={t("dashboard.addService")}
+                aria-label={t("dashboard.addService")}
               >
-                <Plus size={16} className="text-theme-primary" />
-                <span className="text-xs sm:text-sm">
-                  {t("dashboard.addService")}
-                </span>
+                <Plus size={18} className="text-theme-primary" />
               </button>
               <DashboardLayoutToolbar />
               <div className="relative w-full sm:w-64">

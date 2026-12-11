@@ -3691,19 +3691,17 @@ export function DashboardLayoutToolbar() {
         <button
           type="button"
           onClick={resetOrder}
-          className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm"
+          className="flex items-center justify-center p-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg transition-all"
           title={t("dashboard.layout.reset", "Reset order")}
+          aria-label={t("dashboard.layout.reset", "Reset order")}
         >
-          <RotateCcw size={16} className="text-theme-primary" />
-          <span className="text-xs sm:text-sm">
-            {t("dashboard.layout.reset", "Reset")}
-          </span>
+          <RotateCcw size={18} className="text-theme-primary" />
         </button>
       )}
       <button
         type="button"
         onClick={() => setEditMode((v) => !v)}
-        className={`relative flex items-center justify-center gap-2 px-3 sm:px-4 py-2 border rounded-lg text-sm font-medium transition-all shadow-sm ${
+        className={`relative flex items-center justify-center p-2 border rounded-lg transition-all ${
           editMode
             ? "bg-theme-primary/15 border-theme-primary/40 text-theme-primary"
             : "bg-theme-card hover:bg-theme-hover border-theme hover:border-theme-primary"
@@ -3713,20 +3711,17 @@ export function DashboardLayoutToolbar() {
             ? t("dashboard.layout.done", "Done")
             : t("dashboard.layout.edit", "Edit layout")
         }
+        aria-label={
+          editMode
+            ? t("dashboard.layout.done", "Done")
+            : t("dashboard.layout.edit", "Edit layout")
+        }
       >
         {editMode ? (
-          <>
-            <Check size={16} className="text-theme-primary" />
-            <span className="text-xs sm:text-sm">
-              {t("dashboard.layout.done", "Done")}
-            </span>
-          </>
+          <Check size={18} className="text-theme-primary" />
         ) : (
           <>
-            <Pencil size={16} className="text-theme-primary" />
-            <span className="text-xs sm:text-sm">
-              {t("dashboard.layout.edit", "Edit layout")}
-            </span>
+            <Pencil size={18} className="text-theme-primary" />
             {hiddenCount > 0 && (
               <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-theme-primary text-[10px] font-bold text-white leading-none">
                 {hiddenCount}
