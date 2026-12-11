@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import ThemeDropdown from "../ThemeDropdown";
 import LanguageDropdown from "../LanguageDropdown";
 import UserDropdown from "../UserDropdown";
 
@@ -75,9 +74,6 @@ export default function TopNavbar() {
 
           {/* Language Switcher */}
           <LanguageDropdown />
-
-          {/* Theme Switcher */}
-          <ThemeDropdown />
 
           {/* User Menu - Only show if authenticated */}
           {isAuthenticated && <UserDropdown />}

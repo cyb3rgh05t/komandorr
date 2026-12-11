@@ -1386,7 +1386,7 @@ const InvitesManager = () => {
                       })
                     }
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-theme-bg ${
-                      createForm.allow_sync ? "bg-green-500" : "bg-gray-600"
+                      createForm.allow_sync ? "bg-theme-primary" : "bg-gray-600"
                     }`}
                   >
                     <span
@@ -1417,7 +1417,7 @@ const InvitesManager = () => {
                       })
                     }
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-theme-bg ${
-                      createForm.allow_channels ? "bg-green-500" : "bg-gray-600"
+                      createForm.allow_channels ? "bg-theme-primary" : "bg-gray-600"
                     }`}
                   >
                     <span
@@ -1448,7 +1448,7 @@ const InvitesManager = () => {
                       })
                     }
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-theme-bg ${
-                      createForm.plex_home ? "bg-green-500" : "bg-gray-600"
+                      createForm.plex_home ? "bg-theme-primary" : "bg-gray-600"
                     }`}
                   >
                     <span
@@ -1486,7 +1486,7 @@ const InvitesManager = () => {
                     }}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-theme-bg ${
                       createForm.libraries.length === 0
-                        ? "bg-green-500"
+                        ? "bg-theme-primary"
                         : "bg-gray-600"
                     }`}
                   >
@@ -1577,7 +1577,7 @@ const InvitesManager = () => {
                                 });
                               }}
                               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-theme-bg flex-shrink-0 ${
-                                isSelected ? "bg-green-500" : "bg-gray-600"
+                                isSelected ? "bg-theme-primary" : "bg-gray-600"
                               }`}
                             >
                               <span

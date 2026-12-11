@@ -1,7 +1,6 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider } from "./context/ToastContext";
 import Layout from "./components/layout/Layout";
 import Dashboard from "./pages/Dashboard";
@@ -156,9 +155,7 @@ function App() {
   if (isLoading) {
     return (
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <LoadingScreen />
-        </ThemeProvider>
+        <LoadingScreen />
       </QueryClientProvider>
     );
   }
@@ -166,59 +163,55 @@ function App() {
   if (authEnabled && !isAuthenticated) {
     return (
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <LoginScreen onLoginSuccess={handleLoginSuccess} />
-        </ThemeProvider>
+        <LoginScreen onLoginSuccess={handleLoginSuccess} />
       </QueryClientProvider>
     );
   }
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <ToastProvider>
-          <BrowserRouter>
-            <Routes>
-              {/* Public invite redemption pages (no layout) */}
-              <Route path="/invite/:code" element={<InviteRedemption />} />
-              <Route path="/redeem" element={<InviteRedeem />} />
+      <ToastProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Public invite redemption pages (no layout) */}
+            <Route path="/invite/:code" element={<InviteRedemption />} />
+            <Route path="/redeem" element={<InviteRedeem />} />
 
-              {/* Protected routes with layout */}
-              <Route
-                path="*"
-                element={
-                  <Layout>
-                    <Routes>
-                      <Route path="/" element={<Dashboard />} />
-                      <Route path="/services" element={<Services />} />
-                      <Route path="/monitor" element={<Monitor />} />
-                      <Route path="/traffic" element={<Monitor />} />
-                      <Route path="/storage" element={<Storage />} />
-                      <Route path="/vod-streams" element={<VODStreams />} />
-                      <Route
-                        path="/vod-streams-history"
-                        element={<VODStreamsHistory />}
-                      />
-                      <Route path="/vod-activity" element={<PlexActivity />} />
-                      <Route path="/vod-portal" element={<VODPortal />} />
-                      <Route path="/invites" element={<InvitesManager />} />
-                      <Route path="/user-accounts" element={<UserAccounts />} />
-                      <Route path="/uploader" element={<Uploader />} />
-                      <Route path="/arr-activity" element={<ArrActivity />} />
-                      <Route path="/vpn-proxy" element={<VpnProxy />} />
-                      <Route path="/posterizarr" element={<Posterizarr />} />
-                      <Route path="/nfs-mount" element={<NfsMount />} />
-                      <Route path="/autoscan" element={<Autoscan />} />
-                      <Route path="/settings" element={<Settings />} />
-                      <Route path="/about" element={<About />} />
-                    </Routes>
-                  </Layout>
-                }
-              />
-            </Routes>
-          </BrowserRouter>
-        </ToastProvider>
-      </ThemeProvider>
+            {/* Protected routes with layout */}
+            <Route
+              path="*"
+              element={
+                <Layout>
+                  <Routes>
+                    <Route path="/" element={<Dashboard />} />
+                    <Route path="/services" element={<Services />} />
+                    <Route path="/monitor" element={<Monitor />} />
+                    <Route path="/traffic" element={<Monitor />} />
+                    <Route path="/storage" element={<Storage />} />
+                    <Route path="/vod-streams" element={<VODStreams />} />
+                    <Route
+                      path="/vod-streams-history"
+                      element={<VODStreamsHistory />}
+                    />
+                    <Route path="/vod-activity" element={<PlexActivity />} />
+                    <Route path="/vod-portal" element={<VODPortal />} />
+                    <Route path="/invites" element={<InvitesManager />} />
+                    <Route path="/user-accounts" element={<UserAccounts />} />
+                    <Route path="/uploader" element={<Uploader />} />
+                    <Route path="/arr-activity" element={<ArrActivity />} />
+                    <Route path="/vpn-proxy" element={<VpnProxy />} />
+                    <Route path="/posterizarr" element={<Posterizarr />} />
+                    <Route path="/nfs-mount" element={<NfsMount />} />
+                    <Route path="/autoscan" element={<Autoscan />} />
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="/about" element={<About />} />
+                  </Routes>
+                </Layout>
+              }
+            />
+          </Routes>
+        </BrowserRouter>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

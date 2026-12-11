@@ -1146,7 +1146,7 @@ export default function Settings() {
                           onClick={handleToggleAuth}
                           disabled={loading}
                           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                            authEnabled ? "bg-green-500" : "bg-gray-600"
+                            authEnabled ? "bg-theme-primary" : "bg-gray-600"
                           } ${loading ? "opacity-50 cursor-not-allowed" : ""}`}
                         >
                           <span
@@ -1382,7 +1382,7 @@ export default function Settings() {
                             setPendingChanges(true);
                           }}
                           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                            logEnableFile ? "bg-green-500" : "bg-gray-600"
+                            logEnableFile ? "bg-theme-primary" : "bg-gray-600"
                           }`}
                         >
                           <span
@@ -1928,7 +1928,7 @@ export default function Settings() {
                     setPendingChanges(true);
                   }}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    plexSyncEnabled ? "bg-green-500" : "bg-gray-600"
+                    plexSyncEnabled ? "bg-theme-primary" : "bg-gray-600"
                   }`}
                 >
                   <span
@@ -4092,7 +4092,7 @@ export default function Settings() {
                         setPendingChanges(true);
                       }}
                       className={`relative w-12 h-6 rounded-full transition-colors ${
-                        telegramEnabled ? "bg-green-500" : "bg-gray-600"
+                        telegramEnabled ? "bg-theme-primary" : "bg-gray-600"
                       }`}
                     >
                       <span
@@ -4171,15 +4171,34 @@ export default function Settings() {
                       Daily Stats Time
                     </label>
                     <div className="flex items-center gap-3">
-                      <input
-                        type="time"
-                        value={telegramReportTime}
-                        onChange={(e) => {
-                          setTelegramReportTime(e.target.value);
-                          setPendingChanges(true);
-                        }}
-                        className="w-32 px-4 py-2 bg-theme-hover backdrop-blur-sm border border-theme hover:border-theme-primary rounded-lg text-theme-text focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-                      />
+                      {/* Two selects instead of type="time" so the clock is always 24-hour */}
+                      {[
+                        { part: 0, count: 24 },
+                        { part: 1, count: 60 },
+                      ].map(({ part, count }) => (
+                        <select
+                          key={part}
+                          value={(telegramReportTime || "23:59").split(":")[part]}
+                          onChange={(e) => {
+                            const parts = (telegramReportTime || "23:59").split(
+                              ":",
+                            );
+                            parts[part] = e.target.value;
+                            setTelegramReportTime(parts.join(":"));
+                            setPendingChanges(true);
+                          }}
+                          className="w-20 px-3 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
+                        >
+                          {Array.from({ length: count }, (_, n) => {
+                            const label = String(n).padStart(2, "0");
+                            return (
+                              <option key={label} value={label}>
+                                {label}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      ))}
                       <span className="text-xs text-theme-muted">
                         When the daily stats message is sent (covers 00:00 up to this time, in your timezone)
                       </span>
@@ -4536,7 +4555,7 @@ export default function Settings() {
                                     }}
                                     className={`relative w-9 h-5 rounded-full transition-colors shrink-0 ${
                                       evtCfg.enabled
-                                        ? "bg-emerald-500/80"
+                                        ? "bg-theme-primary"
                                         : "bg-gray-600/60"
                                     }`}
                                     aria-label={`Toggle ${evt.label}`}
