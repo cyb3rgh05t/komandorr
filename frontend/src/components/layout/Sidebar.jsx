@@ -41,19 +41,13 @@ function StandaloneItem({ label, isOpen, children }) {
   return (
     <div>
       <div
-        className={`px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-theme-primary whitespace-nowrap overflow-hidden ${
+        className={`px-3 mt-[14px] mb-1 text-left text-[11px] leading-[14px] font-bold uppercase tracking-[0.14em] text-theme-primary whitespace-nowrap overflow-hidden ${
           isOpen ? "" : "hidden 2xl:block"
         }`}
       >
         {label}
       </div>
-      <ul
-        className={`mt-1 space-y-1 ${
-          isOpen ? "ml-4" : "ml-4 md:ml-0 2xl:ml-4"
-        }`}
-      >
-        {children}
-      </ul>
+      <ul className="space-y-1">{children}</ul>
     </div>
   );
 }
@@ -852,23 +846,27 @@ export default function Sidebar() {
           transition-all duration-300 ease-in-out
           ${
             isOpen
-              ? "w-64 translate-x-0"
-              : "-translate-x-full md:translate-x-0 md:w-16 2xl:w-64"
+              ? "w-60 translate-x-0"
+              : "-translate-x-full md:translate-x-0 md:w-16 2xl:w-60"
           }
         `}
       >
         <div className="flex flex-col h-full">
           {/* Logo - Hidden when collapsed on tablet, but keep space for hamburger toggle */}
           <div
-            className={`flex items-center justify-center overflow-hidden transition-all ${
-              isOpen ? "p-4 h-20" : "md:p-0 md:h-14 2xl:p-4 2xl:h-20"
+            className={`flex items-start justify-start overflow-hidden transition-all ${
+              isOpen
+                ? "pl-3.5 pt-[22px] pb-[34px]"
+                : "md:p-0 md:h-14 2xl:pl-3.5 2xl:pt-[22px] 2xl:pb-[34px] 2xl:h-auto"
             }`}
           >
             <img
               src="/logo.svg"
               alt="Komandorr Logo"
-              className={`w-auto object-contain transition-all ${
-                isOpen ? "h-12" : "md:h-0 2xl:h-12"
+              className={`object-contain transition-all ${
+                isOpen
+                  ? "w-[190px] h-auto"
+                  : "md:h-0 md:w-auto 2xl:w-[190px] 2xl:h-auto"
               }`}
             />
           </div>
@@ -876,10 +874,10 @@ export default function Sidebar() {
           {/* Navigation */}
           <nav
             className={`flex-1 overflow-y-auto overflow-x-hidden transition-all scrollbar-thin scrollbar-thumb-theme-border scrollbar-track-transparent ${
-              isOpen ? "p-4" : "md:p-2 2xl:p-4"
+              isOpen ? "px-2.5 pb-4" : "md:p-2 2xl:pt-0 2xl:px-2.5 2xl:pb-4"
             }`}
           >
-            <ul className="space-y-2">
+            <ul className="space-y-0">
               {menuItems.map((item) => {
                 if (item.isTab) {
                   // Tab with subtabs
@@ -920,8 +918,8 @@ export default function Sidebar() {
                           transition-all duration-200 text-theme-primary
                           ${
                             isOpen
-                              ? "px-4 py-2"
-                              : "md:px-2 md:py-2 md:justify-center 2xl:px-4 2xl:justify-start"
+                              ? "px-3 mt-[14px] mb-1"
+                              : "md:px-2 md:py-2 md:justify-center 2xl:px-3 2xl:py-0 2xl:mt-[14px] 2xl:mb-1 2xl:justify-start"
                           }
                           ${isOpen ? "cursor-default" : "cursor-pointer"}
                         `}
@@ -935,7 +933,7 @@ export default function Sidebar() {
                           }`}
                         />
                         <span
-                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap text-left text-xs font-semibold uppercase tracking-wider ${
+                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap text-left text-[11px] leading-[14px] font-bold uppercase tracking-[0.14em] ${
                             isOpen ? "" : "md:hidden 2xl:block"
                           }`}
                         >
@@ -999,7 +997,7 @@ export default function Sidebar() {
 
                       {/* Subtabs: always shown (when the sidebar is open, or on 2xl+ screens) */}
                       <ul
-                        className={`mt-1 ml-4 space-y-1 transition-all ${
+                        className={`space-y-1 transition-all ${
                           isOpen ? "" : "hidden 2xl:block"
                         }`}
                       >
@@ -1340,7 +1338,9 @@ export default function Sidebar() {
           {/* Footer - Hidden when collapsed on tablet */}
           <div
             className={`transition-all overflow-hidden ${
-              isOpen ? "p-4" : "md:p-0 md:h-0 2xl:p-4 2xl:h-auto"
+              isOpen
+                ? "mx-2.5 mb-4 px-3 pt-[18px] border-t border-theme"
+                : "md:p-0 md:h-0 2xl:mx-2.5 2xl:mb-4 2xl:px-3 2xl:pt-[18px] 2xl:h-auto 2xl:border-t 2xl:border-theme"
             }`}
           >
             <VersionBadge />

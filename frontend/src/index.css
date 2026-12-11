@@ -1455,39 +1455,32 @@ html[data-theme="streamnet"] [class*="bg-gradient-to-"][class*="from-"][class*="
   border-right: 1px solid var(--adm-line);
 }
 
-.adm-sidebar ul.space-y-2 > * + * {
-  margin-top: 4px;
+/* Section headers sit 14px above the group, the very first one touches the logo block */
+.adm-sidebar nav > ul > div:first-child > :first-child {
+  margin-top: 0;
 }
 
-.adm-sidebar nav button,
 .adm-sidebar nav a {
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.adm-sidebar nav .py-3,
-.adm-sidebar nav .md\:py-3 {
-  min-height: 42px;
+  min-height: 38px;
+  gap: 10px;
   padding-top: 0;
   padding-bottom: 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: normal;
 }
 
-.adm-sidebar nav .py-2 {
-  min-height: 36px;
-  padding-top: 0;
-  padding-bottom: 0;
+.adm-sidebar nav button {
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .adm-sidebar nav svg {
+  width: 16px;
+  height: 16px;
   opacity: 0.8;
 }
 
-.adm-sidebar nav .px-4 {
-  padding-left: 0.75rem;
-  padding-right: 0.75rem;
-}
-
-.adm-sidebar nav button:not(.bg-theme-primary):hover,
 .adm-sidebar nav a:not(.bg-theme-primary):hover {
   background: var(--adm-raised);
   color: var(--theme-text);
@@ -1514,5 +1507,63 @@ html[data-theme="streamnet"] [class*="bg-gradient-to-"][class*="from-"][class*="
   width: 100%;
   max-width: 2200px;
   margin-inline: auto;
+}
+
+/* Same type scale, buttons and fields as the StreamNet admin panel. Icon-only buttons (p-*) and fields with an
+   icon indent (pl-*) keep their own padding. */
+.adm-content h2 {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: normal;
+}
+
+.adm-content h3 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.adm-content button.px-3,
+.adm-content button.px-4,
+.adm-content button.px-5,
+.adm-content button.px-6 {
+  gap: 6px;
+  min-height: 30px;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.adm-content button.px-3 svg,
+.adm-content button.px-4 svg,
+.adm-content button.px-5 svg,
+.adm-content button.px-6 svg {
+  width: 14px;
+  height: 14px;
+}
+
+.adm-content label {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.adm-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+.adm-content select {
+  padding-top: 11px;
+  padding-bottom: 11px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.adm-content textarea {
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+table thead th {
+  font-weight: 700;
 }
 

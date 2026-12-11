@@ -43,20 +43,22 @@ export default function TopNavbar() {
           aria-label="Breadcrumb"
           className="flex items-center gap-2.5 min-w-0 pl-12 md:pl-14 2xl:pl-0 text-sm"
         >
-          <span className="adm-eyebrow hidden sm:inline">Komandorr</span>
+          <span className="hidden sm:inline text-xs font-medium uppercase text-theme-text-muted">
+            Komandorr
+          </span>
           {crumbs.map((crumb, i) => (
             <span
               key={`${crumb}-${i}`}
               className="flex items-center gap-2.5 min-w-0"
             >
-              <span className="text-theme-text-muted opacity-50 hidden sm:inline">
+              <span className="text-xs text-theme-text-muted hidden sm:inline">
                 /
               </span>
               <span
                 className={`truncate ${
                   i === crumbs.length - 1
-                    ? "text-theme-text font-semibold"
-                    : "text-theme-text-muted"
+                    ? "text-theme-primary font-bold text-[15px]"
+                    : "text-theme-text-muted text-xs font-medium uppercase"
                 }`}
               >
                 {crumb}
