@@ -1276,9 +1276,14 @@ table tbody tr:hover > td {
 }
 
 /* The streamnet theme: the viewport is #141414, the page content sits in a #1f1f1f container (like the
-   other two panels), the sidebar is #1f1f1f and cards are the darker #141414. */
+   other two panels), the top bar sits on the viewport above it, the sidebar is #1f1f1f and cards are the
+   darker #141414. */
 html[data-theme="streamnet"] {
   --adm-sidebar: var(--theme-bg);
+}
+html[data-theme="streamnet"] .adm-topbar {
+  background: #141414;
+  border-bottom: 0;
 }
 html[data-theme="streamnet"]::before {
   background: #141414;
