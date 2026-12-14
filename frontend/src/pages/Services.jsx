@@ -18,6 +18,8 @@ import { api } from "../services/api";
 import ServiceCard from "../components/ServiceCard";
 import ServiceModal from "../components/ServiceModal";
 import ConfirmDialog from "../components/ConfirmDialog";
+import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 import { useToast } from "../context/ToastContext";
 
 export default function Services() {
@@ -43,6 +45,7 @@ export default function Services() {
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState(null);
   const [statusFilter, setStatusFilter] = useState(null); // null = all, 'online', 'offline', 'problem'
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
   // Confirm dialog state
   const [confirmDialog, setConfirmDialog] = useState({
@@ -275,202 +278,154 @@ export default function Services() {
         </>
       ) : (
         <>
-          {/* Search Bar & Action Buttons */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4">
-            <div className="relative w-full sm:w-auto sm:min-w-[300px]">
-              <Search
-                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
-                size={18}
-              />
-              <input
-                type="text"
-                placeholder="Search services..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 text-sm bg-theme-card border-2 border-theme rounded-lg text-theme-text placeholder-theme-text-muted transition-colors focus:outline-none focus:border-theme-primary"
-              />
-            </div>
-
-            <div className="flex gap-2 w-full sm:w-auto">
-              <button
-                onClick={handleRefresh}
-                disabled={isFetching}
-                className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex-1 sm:flex-initial"
-              >
-                <RefreshCw
-                  size={16}
-                  className={`text-theme-primary transition-transform duration-500 ${
-                    isFetching ? "animate-spin" : ""
-                  }`}
-                />
-                <span className="text-xs sm:text-sm">
-                  {isFetching
-                    ? t("common.refreshing", "Refreshing")
-                    : t("service.checkNow")}
-                </span>
-              </button>
-              <button
-                onClick={() => {
-                  setEditingService(null);
-                  setShowModal(true);
-                }}
-                className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm flex-1 sm:flex-initial"
-              >
-                <Plus size={16} className="text-theme-primary" />
-                <span className="text-xs sm:text-sm">
-                  {t("dashboard.addService")}
-                </span>
-              </button>
-            </div>
-          </div>
+          <PageHeader
+            icon={Server}
+            title={t("nav.services", "Servers")}
+            actions={
+              <>
+                <button
+                  onClick={async () => {
+                    setManualRefreshing(true);
+                    try {
+                      await handleRefresh();
+                    } finally {
+                      setManualRefreshing(false);
+                    }
+                  }}
+                  disabled={manualRefreshing}
+                  className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <RefreshCw
+                    size={16}
+                    className={`text-theme-primary transition-transform duration-500 ${
+                      manualRefreshing ? "animate-spin" : ""
+                    }`}
+                  />
+                  <span className="text-xs sm:text-sm">
+                    {manualRefreshing
+                      ? t("common.refreshing", "Refreshing")
+                      : t("service.checkNow")}
+                  </span>
+                </button>
+                <button
+                  onClick={() => {
+                    setEditingService(null);
+                    setShowModal(true);
+                  }}
+                  className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm"
+                >
+                  <Plus size={16} className="text-theme-primary" />
+                  <span className="text-xs sm:text-sm">
+                    {t("dashboard.addService")}
+                  </span>
+                </button>
+                <div className="relative w-full sm:w-64">
+                  <Search
+                    className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
+                    size={18}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Search services..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2 text-sm bg-theme-card border-2 border-theme rounded-lg text-theme-text placeholder-theme-text-muted transition-colors focus:outline-none focus:border-theme-primary"
+                  />
+                </div>
+              </>
+            }
+          />
 
           {/* Stats Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-4">
-            <button
+            <StatCard
+              label={t("services.stats.total")}
+              value={stats.total}
+              icon={LayoutDashboard}
+              color="theme-primary"
+              valueClass="text-theme-text"
               onClick={() => setStatusFilter(null)}
-              className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all text-left hover:border-theme-primary hover:bg-theme-primary/10"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <LayoutDashboard className="w-3 h-3 text-theme-primary" />
-                    {t("services.stats.total")}
-                  </p>
-                  <p className="text-2xl font-bold text-theme-text">
-                    {stats.total}
-                  </p>
-                </div>
-                <div className="p-2 rounded-lg bg-theme-primary/10 text-theme-primary">
-                  <LayoutDashboard className="w-5 h-5" />
-                </div>
-              </div>
-            </button>
-
-            <button
+            />
+            <StatCard
+              label={t("services.stats.online")}
+              value={stats.online}
+              icon={CheckCircle2}
+              color="green-500"
+              active={statusFilter === "online"}
               onClick={() => setStatusFilter("online")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all text-left hover:bg-green-500/10 ${
-                statusFilter === "online"
-                  ? "border-green-500 ring-1 ring-green-500/20"
-                  : "border-theme hover:border-green-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-green-500" />
-                    {t("services.stats.online")}
-                  </p>
-                  <p className="text-2xl font-bold text-green-500">
-                    {stats.online}
-                  </p>
-                </div>
-                <div className="p-2 rounded-lg bg-green-500/10 text-green-500">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-              </div>
-            </button>
-
-            <button
+            />
+            <StatCard
+              label={t("services.stats.offline")}
+              value={stats.offline}
+              icon={Power}
+              color="red-500"
+              active={statusFilter === "offline"}
               onClick={() => setStatusFilter("offline")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all text-left hover:bg-red-500/10 ${
-                statusFilter === "offline"
-                  ? "border-red-500 ring-1 ring-red-500/20"
-                  : "border-theme hover:border-red-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Power className="w-3 h-3 text-red-500" />
-                    {t("services.stats.offline")}
-                  </p>
-                  <p className="text-2xl font-bold text-red-500">
-                    {stats.offline}
-                  </p>
-                </div>
-                <div className="p-2 rounded-lg bg-red-500/10 text-red-500">
-                  <Power className="w-5 h-5" />
-                </div>
-              </div>
-            </button>
-
-            <button
+            />
+            <StatCard
+              label={
+                <>
+                  {t("services.stats.problem")}
+                  <span className="ml-1.5 normal-case tracking-normal opacity-80">
+                    ({t("services.stats.slowResponse")})
+                  </span>
+                </>
+              }
+              value={stats.problem}
+              icon={AlertTriangle}
+              color="amber-500"
+              active={statusFilter === "problem"}
               onClick={() => setStatusFilter("problem")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all text-left hover:bg-amber-500/10 ${
-                statusFilter === "problem"
-                  ? "border-amber-500 ring-1 ring-amber-500/20"
-                  : "border-theme hover:border-amber-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3 text-amber-500" />
-                    {t("services.stats.problem")}
-                  </p>
-                  <p className="text-2xl font-bold text-amber-500">
-                    {stats.problem}
-                  </p>
-                  <p className="text-[11px] text-theme-text-muted">
-                    {t("services.stats.slowResponse")}
-                  </p>
-                </div>
-                <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-              </div>
-            </button>
+            />
           </div>
 
           {/* Group Tabs */}
           {allGroups.length > 0 && (
-            <div className="bg-theme-card border border-theme rounded-lg p-2 overflow-x-auto">
-              <div className="flex gap-2 min-w-max">
-                <button
-                  onClick={() => setActiveTab("ALL")}
-                  className={`px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
+            <div className="inline-flex items-center bg-theme-card border border-theme rounded-xl p-1 gap-0.5 overflow-x-auto">
+              <button
+                onClick={() => setActiveTab("ALL")}
+                className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+                  activeTab === "ALL"
+                    ? "bg-theme-primary text-black shadow-md shadow-theme-primary/25"
+                    : "text-theme-text-muted hover:text-theme-text hover:bg-theme-hover/60"
+                }`}
+              >
+                {t("services.all")}
+                <span
+                  className={`ml-2 text-xs ${
                     activeTab === "ALL"
-                      ? "bg-theme-primary text-black shadow-md"
-                      : "bg-theme-hover/50 text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
+                      ? "text-black/70"
+                      : "text-theme-text-muted"
                   }`}
                 >
-                  {t("services.all")}
-                  <span
-                    className={`ml-2 text-xs ${
-                      activeTab === "ALL"
-                        ? "text-black/70"
-                        : "text-theme-text-muted"
+                  ({allTabCount})
+                </span>
+              </button>
+              {allGroups.map((groupName) => {
+                const groupServices = allGroupedServices[groupName] || [];
+                return (
+                  <button
+                    key={groupName}
+                    onClick={() => setActiveTab(groupName)}
+                    className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+                      activeTab === groupName
+                        ? "bg-theme-primary text-black shadow-md shadow-theme-primary/25"
+                        : "text-theme-text-muted hover:text-theme-text hover:bg-theme-hover/60"
                     }`}
                   >
-                    ({allTabCount})
-                  </span>
-                </button>
-                {allGroups.map((groupName) => {
-                  const groupServices = allGroupedServices[groupName] || [];
-                  return (
-                    <button
-                      key={groupName}
-                      onClick={() => setActiveTab(groupName)}
-                      className={`px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
+                    {groupName}
+                    <span
+                      className={`ml-2 text-xs ${
                         activeTab === groupName
-                          ? "bg-theme-primary text-black shadow-md"
-                          : "bg-theme-hover/50 text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
+                          ? "text-black/70"
+                          : "text-theme-text-muted"
                       }`}
                     >
-                      {groupName}
-                      <span
-                        className={`ml-2 text-xs ${
-                          activeTab === groupName
-                            ? "text-black/70"
-                            : "text-theme-text-muted"
-                        }`}
-                      >
-                        ({groupServices.length})
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                      ({groupServices.length})
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../services/api";
 import { uploaderApi } from "../../services/uploaderApi";
+import { fetchVodConnections } from "../../services/vodPanelService";
 import {
   LayoutDashboard,
   Settings,
@@ -14,12 +15,11 @@ import {
   Activity,
   TrendingUp,
   HardDrive,
-  Video,
+  Webhook,
   Mail,
   Users,
   BarChart3,
   Upload,
-  ChevronDown,
   TvIcon,
   Tv2Icon,
   FilmIcon,
@@ -32,29 +32,30 @@ import {
   Shield,
   Palette,
   History,
-  AppWindow,
+  Disc3,
 } from "lucide-react";
 import VersionBadge from "../VersionBadge";
+
+// Entries without sub-items get a section header like the groups, so the whole sidebar reads the same.
+function StandaloneItem({ label, isOpen, children }) {
+  return (
+    <div>
+      <div
+        className={`px-3 mt-[14px] mb-1 text-left text-[11px] leading-[14px] font-bold uppercase tracking-[0.14em] text-theme-primary whitespace-nowrap overflow-hidden ${
+          isOpen ? "" : "hidden 2xl:block"
+        }`}
+      >
+        {label}
+      </div>
+      <ul className="space-y-1">{children}</ul>
+    </div>
+  );
+}
 
 export default function Sidebar() {
   const { t } = useTranslation();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
-  const [expandedTabs, setExpandedTabs] = useState({
-    plex: false,
-    services: false,
-    vod: false,
-    downloads: false,
-    uploader: false,
-  });
-
-  // Toggle tab expansion
-  const toggleTab = (tabName) => {
-    setExpandedTabs((prev) => ({
-      ...prev,
-      [tabName]: !prev[tabName],
-    }));
-  };
 
   // Fetch invites to count expired/unused
   const { data: invites = [] } = useQuery({
@@ -66,49 +67,130 @@ export default function Sidebar() {
         return [];
       }
     },
-    staleTime: 10000,
-    refetchInterval: 10000,
+    staleTime: 15000,
+    refetchInterval: 30000,
     retry: false,
     placeholderData: (previousData) => previousData,
   });
 
-  // Fetch Plex sessions for active session count
-  const { data: sessionsData } = useQuery({
-    queryKey: ["plex-sessions"],
+  // Fetch list of configured Plex instances so we can aggregate sessions
+  // across all of them (the Plex sidebar tab is not tied to a single
+  // instance, unlike VOD Plex-Sync which uses plex_sync.instance_id).
+  const { data: plexInstancesData } = useQuery({
+    queryKey: ["plex-instances"],
     queryFn: async () => {
       try {
-        const response = await api.get("/plex/sessions");
-        return response;
+        return await api.get("/plex/instances");
       } catch {
-        return { sessions: [] };
+        return { instances: [] };
       }
     },
-    refetchInterval: 5000,
-    staleTime: 3000,
+    staleTime: 60000,
+    refetchInterval: 60000,
+    placeholderData: (previousData) => previousData,
+  });
+  const plexInstances = plexInstancesData?.instances || [];
+
+  // VOD Sync reads live connections from the VOD panel (vod_panel settings).
+  const { data: settingsData } = useQuery({
+    queryKey: ["settings-plex-sync"],
+    queryFn: async () => {
+      try {
+        return await api.get("/settings");
+      } catch {
+        return {};
+      }
+    },
+    staleTime: 60000,
+    refetchInterval: 60000,
+    placeholderData: (previousData) => previousData,
+  });
+  const plexSyncEnabled = settingsData?.plex_sync?.enabled !== false;
+  const hasSettingsPayload =
+    !!settingsData && Object.keys(settingsData).length > 0;
+  const hasConfigList = (path) => {
+    const value = path
+      .split(".")
+      .reduce((acc, key) => (acc == null ? undefined : acc[key]), settingsData);
+    return Array.isArray(value) && value.length > 0;
+  };
+  const hasTextConfig = (path) => {
+    const value = path
+      .split(".")
+      .reduce((acc, key) => (acc == null ? undefined : acc[key]), settingsData);
+    return typeof value === "string" && value.trim().length > 0;
+  };
+  const shouldShowConfiguredFeature = (configured) =>
+    !hasSettingsPayload || configured;
+
+  // Fetch Plex sessions for active session count (aggregated across all instances)
+  const { data: sessionsAgg } = useQuery({
+    queryKey: ["plex-sessions-all", plexInstances.map((i) => i.id).join(",")],
+    queryFn: async () => {
+      if (plexInstances.length === 0) {
+        try {
+          const response = await api.get("/plex/sessions");
+          return {
+            sessions: response?.sessions || [],
+            message: response?.message,
+          };
+        } catch {
+          return { sessions: [], message: undefined };
+        }
+      }
+      const results = await Promise.all(
+        plexInstances.map(async (inst) => {
+          try {
+            return await api.get(
+              `/plex/sessions?instance_id=${encodeURIComponent(inst.id)}`,
+            );
+          } catch {
+            return { sessions: [] };
+          }
+        }),
+      );
+      const allSessions = results.flatMap((r) => r?.sessions || []);
+      const anyConfigured = results.some(
+        (r) => !r?.message?.toLowerCase?.().includes("not configured"),
+      );
+      return {
+        sessions: allSessions,
+        message: anyConfigured ? undefined : "not configured",
+      };
+    },
+    enabled: true,
+    refetchInterval: 10000,
+    staleTime: 5000,
     placeholderData: (previousData) => previousData,
   });
 
-  const activeSessions = sessionsData?.sessions || [];
+  const activeSessions = sessionsAgg?.sessions || [];
+  const plexConfigured = !sessionsAgg?.message
+    ?.toLowerCase()
+    .includes("not configured");
 
-  // Fetch Plex activities for VOD Streams badge
-  const { data: plexActivities = [] } = useQuery({
-    queryKey: ["plexActivities"],
-    queryFn: async () => {
-      try {
-        const response = await api.get("/plex/activities");
-        return response?.activities || [];
-      } catch {
-        return [];
-      }
-    },
-    refetchInterval: 5000,
-    staleTime: 3000,
+  // Live connection count of the VOD panel (VOD Sync badge). Shares its cache
+  // key with the VOD Sync Live page.
+  const vodPanelConfigured =
+    !!settingsData?.vod_panel?.url &&
+    !!settingsData?.vod_panel?.access_code &&
+    !!settingsData?.vod_panel?.api_key;
+  const { data: vodConnectionCount } = useQuery({
+    queryKey: ["vodConnections"],
+    queryFn: () => fetchVodConnections(),
+    // Only on-demand streams (movies + series), like the stored peak
+    select: (data) =>
+      (data?.connections || []).filter(
+        (c) => c.stream_type === "movie" || c.stream_type === "series",
+      ).length,
+    refetchInterval: 10000,
+    staleTime: 5000,
+    retry: false,
+    enabled: plexSyncEnabled && vodPanelConfigured,
     placeholderData: (previousData) => previousData,
   });
 
-  const vodStreamsCount = Array.isArray(plexActivities)
-    ? plexActivities.length
-    : 0;
+  const plexActivityInstanceCount = vodConnectionCount || 0;
 
   // Fetch arr-activity queue for Downloads badges
   const { data: arrQueueData = {} } = useQuery({
@@ -121,8 +203,8 @@ export default function Sidebar() {
         return {};
       }
     },
-    refetchInterval: 5000,
-    staleTime: 3000,
+    refetchInterval: 10000,
+    staleTime: 5000,
     placeholderData: (previousData) => previousData,
   });
 
@@ -142,17 +224,43 @@ export default function Sidebar() {
 
       inst.records.forEach((record) => {
         const statusLower = (record.status || "").toLowerCase();
+        const trackedState = (record.trackedDownloadState || "").toLowerCase();
+        const trackedStatus = (
+          record.trackedDownloadStatus || ""
+        ).toLowerCase();
         const isActive =
           statusLower.includes("download") || statusLower.includes("import");
         const isCompleted =
-          statusLower.includes("complet") && record.sizeleft === 0;
+          (statusLower.includes("complet") &&
+            (record.sizeleft === 0 || record.sizeleft == null)) ||
+          trackedState === "importpending";
+
+        // Import-Blocker: "Downloaded - Unable to Import Automatically".
+        // Terminal states alone are enough; importpending needs trackedStatus.
+        // statusMessages populated on a completed item is also stuck.
+        const hasStatusMessages =
+          Array.isArray(record.statusMessages) &&
+          record.statusMessages.length > 0;
+        const isTerminalStuckState =
+          trackedState === "importblocked" ||
+          trackedState === "importfailed" ||
+          trackedState === "failedpending";
+        const isImportBlocked =
+          isTerminalStuckState ||
+          ((trackedStatus === "warning" || trackedStatus === "error") &&
+            trackedState === "importpending") ||
+          (hasStatusMessages && isCompleted);
 
         if (isActive) {
           if (isSonarr) sonarrActive++;
           else radarrActive++;
         }
 
-        if (isCompleted) {
+        if (isImportBlocked) {
+          // Immediately stuck — kein 5-Minuten-Grace, Import scheitert manuell
+          if (isSonarr) sonarrStuck++;
+          else radarrStuck++;
+        } else if (isCompleted) {
           // Check if stuck (completed for more than 5 minutes)
           const addedTime = record.added ? new Date(record.added).getTime() : 0;
           if (addedTime && addedTime < fiveMinutesAgo) {
@@ -176,8 +284,8 @@ export default function Sidebar() {
         return { jobs: [] };
       }
     },
-    refetchInterval: 5000,
-    staleTime: 3000,
+    refetchInterval: 10000,
+    staleTime: 5000,
     placeholderData: (previousData) => previousData,
   });
 
@@ -210,8 +318,8 @@ export default function Sidebar() {
         return { files: [] };
       }
     },
-    refetchInterval: 10000,
-    staleTime: 5000,
+    refetchInterval: 15000,
+    staleTime: 10000,
     placeholderData: (previousData) => previousData,
   });
 
@@ -233,17 +341,10 @@ export default function Sidebar() {
     placeholderData: (previousData) => previousData,
   });
 
-  // Calculate storage issues count (degraded + failed raids, unmounted paths)
-  const storageIssuesCount = useMemo(() => {
-    if (!storageSummary) return 0;
-    let issues = 0;
-    // RAID/ZFS issues (already combined in backend)
-    issues += storageSummary.degraded_raids || 0;
-    issues += storageSummary.failed_raids || 0;
-    // Unmounted paths
-    issues += storageSummary.unmounted_paths || 0;
-    return issues;
-  }, [storageSummary]);
+  // Calculate storage issues: unmounted unionfs paths vs. degraded/failed RAID & ZFS
+  const unionfsIssuesCount = storageSummary?.unmounted_paths || 0;
+  const raidIssuesCount =
+    (storageSummary?.degraded_raids || 0) + (storageSummary?.failed_raids || 0);
 
   // Fetch services for status badges
   const { data: services = [] } = useQuery({
@@ -256,7 +357,7 @@ export default function Sidebar() {
       }
     },
     staleTime: 10000,
-    refetchInterval: 10000,
+    refetchInterval: 15000,
     retry: false,
     placeholderData: (previousData) => previousData,
   });
@@ -277,7 +378,22 @@ export default function Sidebar() {
         return [];
       }
     },
-    staleTime: 10000,
+    staleTime: 15000,
+    refetchInterval: 30000,
+    retry: false,
+    placeholderData: (previousData) => previousData,
+  });
+
+  const { data: vpnInfoMapSidebar = {} } = useQuery({
+    queryKey: ["vpn-proxy-vpn-info-sidebar"],
+    queryFn: async () => {
+      try {
+        return await api.get("/vpn-proxy/containers/vpn-info-batch");
+      } catch {
+        return {};
+      }
+    },
+    staleTime: 15000,
     refetchInterval: 30000,
     retry: false,
     placeholderData: (previousData) => previousData,
@@ -285,10 +401,219 @@ export default function Sidebar() {
 
   const vpnErrorCount = vpnContainers.filter((c) => {
     const s = (c.docker_status || c.status || "").toLowerCase();
-    return (
-      s === "unhealthy" || s === "stopped" || s === "exited" || s === "dead"
-    );
+    const isRunningLike =
+      s === "running" || s === "healthy" || s === "starting";
+    if (s === "unhealthy") return true;
+    if (!isRunningLike) return false;
+
+    const info = vpnInfoMapSidebar?.[c.id] || {};
+    const vpnStatus = (info.vpn_status || "").toLowerCase();
+    const hasIp = Boolean(info.public_ip);
+    const vpnConnected =
+      (vpnStatus === "running" ||
+        vpnStatus === "healthy" ||
+        vpnStatus === "connected") &&
+      hasIp;
+    return !vpnConnected;
   }).length;
+
+  // Fetch NFS Mount dashboard for error badge
+  const { data: nfsMountDashboard } = useQuery({
+    queryKey: ["nfs-mount-dashboard-sidebar"],
+    queryFn: async () => {
+      try {
+        return await api.get("/nfs-mount/dashboard");
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 30000,
+    refetchInterval: 60000,
+    retry: false,
+    placeholderData: (previousData) => previousData,
+  });
+
+  const nfsMountIssueCount = useMemo(() => {
+    if (!nfsMountDashboard || nfsMountDashboard.not_configured) return 0;
+    let count = 0;
+    const managers = nfsMountDashboard.managers || [];
+    managers.forEach((mgr) => {
+      if (!mgr.connected) return;
+      const mounts = mgr.nfs_mounts || [];
+      const mountStatuses = mgr.nfs_mount_statuses || {};
+      const exports = mgr.nfs_exports || [];
+      const exportStatuses = mgr.nfs_export_statuses || {};
+      const mergerfs = mgr.mergerfs_configs || [];
+      const mergerfsStatuses = mgr.mergerfs_statuses || {};
+      const vpns = mgr.vpn_configs || [];
+      const vpnStatuses = mgr.vpn_statuses || {};
+      mounts.forEach((m) => {
+        if (m.enabled && !mountStatuses[m.id]?.mounted) count++;
+        if (m.enabled && !mountStatuses[m.id]?.server_reachable) count++;
+      });
+      exports.forEach((e) => {
+        if (e.enabled && !(exportStatuses[e.id]?.is_active || e.is_active))
+          count++;
+      });
+      mergerfs.forEach((c) => {
+        if (!mergerfsStatuses[c.id]?.mounted) count++;
+      });
+      vpns.forEach((v) => {
+        if (v.enabled && !vpnStatuses[v.id]?.connected) count++;
+      });
+    });
+    return count;
+  }, [nfsMountDashboard]);
+
+  const { data: posterizarrInstancesData } = useQuery({
+    queryKey: ["posterizarr-instances-sidebar"],
+    queryFn: async () => {
+      try {
+        return await api.get("/posterizarr/instances");
+      } catch {
+        return { instances: [] };
+      }
+    },
+    staleTime: 60000,
+    refetchInterval: 60000,
+    retry: false,
+    placeholderData: (previousData) => previousData,
+  });
+  const posterizarrInstances = posterizarrInstancesData?.instances || [];
+
+  const { data: posterizarrHistoryAgg } = useQuery({
+    queryKey: [
+      "posterizarr-history-sidebar",
+      posterizarrInstances.map((i) => i.id).join(","),
+    ],
+    queryFn: async () => {
+      const ids =
+        posterizarrInstances.length > 0
+          ? posterizarrInstances.map((i) => i.id)
+          : [null];
+      const results = await Promise.all(
+        ids.map(async (id) => {
+          try {
+            const url = id
+              ? `/posterizarr/runtime-history?instance_id=${encodeURIComponent(id)}&limit=1`
+              : "/posterizarr/runtime-history?limit=1";
+            const response = await api.get(url);
+            const latest = Array.isArray(response?.history)
+              ? response.history[0]
+              : null;
+            return Number(latest?.errors) || 0;
+          } catch {
+            return 0;
+          }
+        }),
+      );
+      return { errors: results };
+    },
+    staleTime: 30000,
+    refetchInterval: 60000,
+    retry: false,
+    placeholderData: (previousData) => previousData,
+  });
+
+  const posterizarrErrorCount = useMemo(() => {
+    const errors = posterizarrHistoryAgg?.errors || [];
+    return errors.reduce((total, errors) => total + (Number(errors) || 0), 0);
+  }, [posterizarrHistoryAgg]);
+
+  // Fetch Autoscan status + dashboard for queue + error badge
+  const { data: autoscanStatus } = useQuery({
+    queryKey: ["autoscan-status-sidebar"],
+    queryFn: async () => {
+      try {
+        return await api.get("/autoscan/status");
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 10000,
+    refetchInterval: 30000,
+    retry: false,
+    placeholderData: (previousData) => previousData,
+  });
+
+  const { data: autoscanDashboard } = useQuery({
+    queryKey: ["autoscan-dashboard-sidebar"],
+    queryFn: async () => {
+      try {
+        return await api.get("/autoscan/dashboard");
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 10000,
+    refetchInterval: 30000,
+    retry: false,
+    placeholderData: (previousData) => previousData,
+    enabled:
+      shouldShowConfiguredFeature(hasConfigList("autoscan.instances")) &&
+      (autoscanStatus?.instances?.length || 0) > 0,
+  });
+
+  const autoscanQueueCount = useMemo(() => {
+    const insts = autoscanDashboard?.instances || [];
+    let total = 0;
+    insts.forEach((i) => {
+      const stats = i.stats || {};
+      const queue = i.queue || [];
+      total += stats.scans_remaining ?? queue.length ?? 0;
+    });
+    return total;
+  }, [autoscanDashboard]);
+
+  const autoscanErrorCount = useMemo(() => {
+    const insts = autoscanStatus?.instances || [];
+    let count = 0;
+    insts.forEach((i) => {
+      if (i.connected === false) count++;
+    });
+    // Per-target unavailability (treat as errors)
+    const dashInsts = autoscanDashboard?.instances || [];
+    dashInsts.forEach((i) => {
+      const avail = i.stats?.targets_available || {};
+      Object.values(avail).forEach((v) => {
+        if (v === false) count++;
+      });
+    });
+    return count;
+  }, [autoscanStatus, autoscanDashboard]);
+
+  const showVpnManager = shouldShowConfiguredFeature(
+    hasConfigList("vpn_proxy.instances"),
+  );
+  const showNfsManager = shouldShowConfiguredFeature(
+    hasConfigList("nfs_mount.instances"),
+  );
+  const showStorage = shouldShowConfiguredFeature(
+    storageSummary === undefined ||
+      (Boolean(storageSummary) && storageSummary?.not_configured !== true),
+  );
+  const showPlex = shouldShowConfiguredFeature(hasConfigList("plex.instances"));
+  const showVodPlexSync = shouldShowConfiguredFeature(
+    hasTextConfig("vod_panel.url") &&
+      hasTextConfig("vod_panel.access_code") &&
+      hasTextConfig("vod_panel.api_key") &&
+      plexSyncEnabled,
+  );
+  const showVodPortal = shouldShowConfiguredFeature(
+    hasTextConfig("overseerr.url") || hasTextConfig("overseerr.api_key"),
+  );
+  const showAutoscan = shouldShowConfiguredFeature(
+    hasConfigList("autoscan.instances"),
+  );
+  const showUploader = shouldShowConfiguredFeature(
+    hasTextConfig("uploader.base_url"),
+  );
+  const showDownloads = shouldShowConfiguredFeature(
+    hasConfigList("arr.instances"),
+  );
+  const showPosterizarr = shouldShowConfiguredFeature(
+    hasConfigList("posterizarr.instances"),
+  );
 
   // Count expired invites that are not redeemed
   const expiredUnusedCount = invites.filter(
@@ -329,21 +654,44 @@ export default function Sidebar() {
       tabName: "services",
       items: [
         { path: "/services", label: t("nav.services"), icon: Server },
-        { path: "/monitor", label: t("nav.monitor"), icon: Activity },
-        { path: "/traffic", label: t("nav.traffic"), icon: TrendingUp },
+        {
+          path: "/monitor",
+          label: t("nav.monitorTraffic", "Ping & Traffic"),
+          icon: Activity,
+        },
       ],
     },
-    {
+    showVpnManager && {
       label: "VPN Manager",
       icon: Shield,
       isTab: true,
       tabName: "vpnproxy",
+      items: [{ path: "/vpn-proxy", label: "VPN-Proxies", icon: Shield }],
+    },
+    showNfsManager && {
+      label: "NFS Manager",
+      icon: HardDrive,
+      path: "/nfs-mount",
+    },
+    showStorage && {
+      label: t("nav.storage", "Storage"),
+      icon: HardDrive,
+      isTab: true,
+      tabName: "storage",
       items: [
-        { path: "/vpn-proxy", label: "VPN-Proxies", icon: Shield },
-        { path: "/vpn-proxy-monitor", label: "Monitor", icon: Activity },
+        {
+          path: "/storage?tab=unionfs",
+          label: t("storage.unionfsServers", "UnionFS Storage"),
+          icon: HardDrive,
+        },
+        {
+          path: "/storage?tab=raidzfs",
+          label: t("storage.raidZfsServers", "RAID & ZFS Arrays"),
+          icon: Disc3,
+        },
       ],
     },
-    {
+    showPlex && {
       label: t("nav.plex"),
       icon: Tv2Icon,
       isTab: true,
@@ -354,50 +702,67 @@ export default function Sidebar() {
         { path: "/invites", label: t("nav.invites"), icon: Mail },
       ],
     },
-    {
-      label: t("nav.vodMedia", "VoD Media"),
-      icon: Video,
+    showVodPlexSync && {
+      label: t("nav.vodPlexSync", "VoD Plex-Sync"),
+      icon: FilmIcon,
       isTab: true,
-      tabName: "vod",
+      tabName: "vodplexsync",
       items: [
         {
           path: "/vod-streams",
-          label: t("nav.vodPlexSync", "VoD Plex-Sync"),
-          icon: FilmIcon,
+          label: t("vodStreams.tabs.live", "Live"),
+          icon: Activity,
         },
-        { path: "/vod-portal", label: t("nav.vodPortal"), icon: TvIcon },
+        {
+          path: "/vod-streams-history",
+          label: t("vodStreams.tabs.history", "History"),
+          icon: History,
+        },
       ],
     },
-    { path: "/storage", label: t("nav.storage", "Storage"), icon: HardDrive },
-    {
+    showVodPortal && {
+      label: t("nav.vodPortal"),
+      icon: TvIcon,
+      path: "/vod-portal",
+    },
+    showAutoscan && {
+      label: "Autoscan",
+      icon: Webhook,
+      isTab: true,
+      tabName: "autoscan",
+      items: [
+        {
+          path: "/autoscan?tab=overview",
+          label: t("autoscan.tabs.overview", "Overview"),
+          icon: LayoutDashboard,
+        },
+        {
+          path: "/autoscan?tab=history",
+          label: t("autoscan.tabs.history", "History"),
+          icon: History,
+        },
+      ],
+    },
+
+    showUploader && {
       label: t("nav.uploader"),
       icon: Upload,
       isTab: true,
       tabName: "uploader",
       items: [
         {
-          path: "/uploader?tab=active",
-          label: t("uploader.tabs.active", "Active Uploads"),
-          icon: Upload,
-        },
-        {
-          path: "/uploader?tab=queue",
-          label: t("uploader.tabs.queue", "Queue"),
-          icon: ListOrdered,
+          path: "/uploader?tab=overview",
+          label: t("uploader.tabs.overview", "Overview"),
+          icon: LayoutDashboard,
         },
         {
           path: "/uploader?tab=history",
           label: t("uploader.tabs.history", "History"),
           icon: Clock,
         },
-        {
-          path: "/uploader?tab=failed",
-          label: t("uploader.tabs.failedItems", "Failed Items"),
-          icon: AlertCircle,
-        },
       ],
     },
-    {
+    showDownloads && {
       label: t("nav.arrActivity", "Downloads"),
       icon: Download,
       isTab: true,
@@ -420,19 +785,14 @@ export default function Sidebar() {
         },
       ],
     },
-    {
+    showPosterizarr && {
       label: "Posterizarr",
       icon: Palette,
       path: "/posterizarr",
     },
-    {
-      label: "External Apps",
-      icon: AppWindow,
-      path: "/external-apps",
-    },
     { path: "/settings", label: t("nav.settings"), icon: Settings },
     { path: "/about", label: t("nav.about"), icon: Info },
-  ];
+  ].filter(Boolean);
 
   const isActive = (path) => {
     // Handle paths with query params
@@ -455,7 +815,9 @@ export default function Sidebar() {
       {/* Tablet/Desktop Toggle Button - Shows on md and up, hides on 2xl+ */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="hidden md:block 2xl:hidden fixed top-4 left-4 z-50 p-2 bg-theme-card rounded-lg border border-theme text-theme-text hover:bg-theme-hover transition-colors"
+        className={`hidden md:block 2xl:hidden fixed z-50 p-2 bg-theme-card rounded-lg border border-theme text-theme-text hover:bg-theme-hover transition-colors ${
+          isOpen ? "top-4 left-4" : "top-[10px] left-[14px]"
+        }`}
         title={isOpen ? "Collapse sidebar" : "Expand sidebar"}
       >
         {isOpen ? <X size={20} /> : <Menu size={20} />}
@@ -473,27 +835,31 @@ export default function Sidebar() {
       <aside
         className={`
           fixed md:sticky top-0 left-0 h-screen z-40
-          bg-theme-card border-r border-theme
+          adm-sidebar
           transition-all duration-300 ease-in-out
           ${
             isOpen
-              ? "w-72 translate-x-0"
-              : "-translate-x-full md:translate-x-0 md:w-16 2xl:w-72"
+              ? "w-60 translate-x-0"
+              : "-translate-x-full md:translate-x-0 md:w-16 2xl:w-60"
           }
         `}
       >
         <div className="flex flex-col h-full">
-          {/* Logo - Hidden when collapsed on tablet */}
+          {/* Logo - Hidden when collapsed on tablet, but keep space for hamburger toggle */}
           <div
-            className={`flex items-center justify-center p-4 h-20 overflow-hidden transition-all ${
-              isOpen ? "" : "md:p-2 2xl:p-4"
+            className={`flex items-start justify-start overflow-hidden transition-all ${
+              isOpen
+                ? "pl-3.5 pt-[22px] pb-[34px]"
+                : "md:p-0 md:h-14 2xl:pl-3.5 2xl:pt-[22px] 2xl:pb-[34px] 2xl:h-auto"
             }`}
           >
             <img
               src="/logo.svg"
               alt="Komandorr Logo"
-              className={`h-12 w-auto object-contain transition-all ${
-                isOpen ? "" : "md:h-8 2xl:h-12"
+              className={`object-contain transition-all ${
+                isOpen
+                  ? "w-[190px] h-auto"
+                  : "md:h-0 md:w-auto 2xl:w-[190px] 2xl:h-auto"
               }`}
             />
           </div>
@@ -501,171 +867,57 @@ export default function Sidebar() {
           {/* Navigation */}
           <nav
             className={`flex-1 overflow-y-auto overflow-x-hidden transition-all scrollbar-thin scrollbar-thumb-theme-border scrollbar-track-transparent ${
-              isOpen ? "p-4" : "md:p-2 2xl:p-4"
+              isOpen ? "px-2.5 pb-4" : "md:p-2 2xl:pt-0 2xl:px-2.5 2xl:pb-4"
             }`}
           >
-            <ul className="space-y-2">
+            <ul className="space-y-0">
               {menuItems.map((item) => {
                 if (item.isTab) {
                   // Tab with subtabs
                   const Icon = item.icon;
-                  const isExpanded = expandedTabs[item.tabName];
-                  const hasActiveSub = item.items.some((sub) =>
-                    isActive(sub.path),
-                  );
-
-                  // Check if Plex tab has any subtabs with warning badges (expired invites/users)
-                  const hasPlexBadge =
-                    item.tabName === "plex" &&
-                    (expiredUnusedCount > 0 || expiredUsersCount > 0);
-
-                  // Check if Plex tab has active streams
-                  const hasPlexActivityBadge =
-                    item.tabName === "plex" && activeSessions.length > 0;
-
-                  // Check if Services tab has any issues
-                  const hasServicesBadge =
-                    item.tabName === "services" && totalIssues > 0;
-
-                  // Check if Uploader tab has active or failed uploads (show separate badges)
-                  const hasActiveUploadsBadge =
-                    item.tabName === "uploader" && activeUploadsCount > 0;
-                  const hasFailedUploadsBadge =
-                    item.tabName === "uploader" && failedUploadsCount > 0;
-
-                  // Check if VoD Media tab has active streams badge
-                  const hasVodStreamsBadge =
-                    item.tabName === "vod" && vodStreamsCount > 0;
-
-                  // Check if Downloads tab has active or stuck downloads (show separate badges)
-                  const totalActiveDownloads =
-                    downloadCounts.sonarrActive + downloadCounts.radarrActive;
-                  const totalStuckDownloads =
-                    downloadCounts.sonarrStuck + downloadCounts.radarrStuck;
-                  const hasActiveDownloadsBadge =
-                    item.tabName === "downloads" && totalActiveDownloads > 0;
-                  const hasStuckDownloadsBadge =
-                    item.tabName === "downloads" && totalStuckDownloads > 0;
-
-                  // Check if VPN Proxy tab has any error containers
-                  const hasVpnProxyBadge =
-                    item.tabName === "vpnproxy" && vpnErrorCount > 0;
 
                   return (
                     <div key={item.label}>
+                      {/* Section header: always open, in the accent colour. When the sidebar is collapsed
+                          (tablet) a click opens it. */}
                       <button
-                        onClick={() => toggleTab(item.tabName)}
+                        onClick={() => {
+                          if (!isOpen) setIsOpen(true);
+                        }}
                         className={`
                           w-full flex items-center gap-3 rounded-lg
-                          transition-all duration-200
+                          transition-all duration-200 text-theme-primary
                           ${
                             isOpen
-                              ? "px-4 py-3"
-                              : "md:px-2 md:py-3 md:justify-center 2xl:px-4 2xl:justify-start"
+                              ? "px-3 mt-[14px] mb-1"
+                              : "md:px-2 md:py-2 md:justify-center 2xl:px-3 2xl:py-0 2xl:mt-[14px] 2xl:mb-1 2xl:justify-start"
                           }
-                          ${
-                            hasActiveSub
-                              ? "bg-theme-primary text-black"
-                              : "text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
-                          }
+                          ${isOpen ? "cursor-default" : "cursor-pointer"}
                         `}
                         title={!isOpen ? item.label : ""}
                       >
-                        <Icon size={20} className="flex-shrink-0" />
+                        {/* No icon in the open sidebar; the collapsed (icon-only) sidebar needs it. */}
+                        <Icon
+                          size={20}
+                          className={`flex-shrink-0 ${
+                            isOpen ? "hidden" : "md:block 2xl:hidden"
+                          }`}
+                        />
                         <span
-                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap text-left ${
+                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap text-left text-[11px] leading-[14px] font-bold uppercase tracking-[0.14em] ${
                             isOpen ? "" : "md:hidden 2xl:block"
                           }`}
                         >
                           {item.label}
                         </span>
-                        {(hasPlexBadge || hasServicesBadge) && (
-                          <span
-                            className={`inline-flex items-center justify-center w-5 h-5 text-xs font-bold rounded-full bg-yellow-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            !
-                          </span>
-                        )}{" "}
-                        {hasVpnProxyBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-red-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {vpnErrorCount}
-                          </span>
-                        )}{" "}
-                        {hasPlexActivityBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-green-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {activeSessions.length}
-                          </span>
-                        )}
-                        {hasActiveUploadsBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-green-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {activeUploadsCount}
-                          </span>
-                        )}
-                        {hasFailedUploadsBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-red-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {failedUploadsCount}
-                          </span>
-                        )}
-                        {hasActiveDownloadsBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-green-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {totalActiveDownloads}
-                          </span>
-                        )}
-                        {hasStuckDownloadsBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-yellow-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {totalStuckDownloads}
-                          </span>
-                        )}
-                        {hasVodStreamsBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-green-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {vodStreamsCount}
-                          </span>
-                        )}
-                        <ChevronDown
-                          size={16}
-                          className={`flex-shrink-0 transition-transform ${
-                            isExpanded ? "rotate-180" : ""
-                          } ${isOpen ? "" : "md:hidden 2xl:block"}`}
-                        />
                       </button>
 
-                      {/* Subtabs - Show when expanded AND sidebar is open (or on 2xl+ screens) */}
-                      {isExpanded && (
-                        <ul
-                          className={`mt-1 ml-4 space-y-1 border-l border-theme-border transition-all ${
-                            isOpen ? "" : "hidden 2xl:block"
-                          }`}
-                        >
+                      {/* Subtabs: always shown (when the sidebar is open, or on 2xl+ screens) */}
+                      <ul
+                        className={`space-y-1 transition-all ${
+                          isOpen ? "" : "hidden 2xl:block"
+                        }`}
+                      >
                           {item.items.map((subItem) => {
                             const SubIcon = subItem.icon;
                             const active = isActive(subItem.path);
@@ -698,37 +950,75 @@ export default function Sidebar() {
                             const moviesStuckBadge =
                               isMovies && downloadCounts.radarrStuck > 0;
 
-                            // VoD Plex-Sync badge
-                            const isVodPlexSync =
-                              subItem.path === "/vod-streams";
-                            const vodPlexSyncBadge =
-                              isVodPlexSync && vodStreamsCount > 0;
-
                             // Uploader Active Uploads badge
-                            const isActiveUploads =
-                              subItem.path === "/uploader?tab=active";
                             const activeUploadsBadge =
-                              isActiveUploads && activeUploadsCount > 0;
+                              subItem.path === "/uploader?tab=overview" &&
+                              activeUploadsCount > 0;
 
                             // Uploader Queue badge
-                            const isQueue =
-                              subItem.path === "/uploader?tab=queue";
-                            const queueBadge = isQueue && queueCount > 0;
+                            const queueBadge =
+                              subItem.path === "/uploader?tab=overview" &&
+                              queueCount > 0;
 
                             // Uploader Failed Items badge
-                            const isFailedItems =
-                              subItem.path === "/uploader?tab=failed";
                             const failedUploadsBadge =
-                              isFailedItems && failedUploadsCount > 0;
+                              subItem.path === "/uploader?tab=overview" &&
+                              failedUploadsCount > 0;
 
                             // VPN Proxy error badge
                             const vpnProxyBadge =
                               subItem.path === "/vpn-proxy" &&
                               vpnErrorCount > 0;
 
+                            // VoD Streams Live badge
+                            const vodStreamsLiveBadge =
+                              subItem.path === "/vod-streams" &&
+                              plexActivityInstanceCount > 0;
+
+                            // Autoscan: counts live on the Overview subtab
+                            const isAutoscanOverview =
+                              subItem.path === "/autoscan?tab=overview";
+
+                            // Posterizarr Overview sub-item: error badge
+                            const isPosterizarrOverview =
+                              subItem.path === "/posterizarr?tab=overview";
+                            const posterizarrErrorSubBadge =
+                              isPosterizarrOverview &&
+                              posterizarrErrorCount > 0;
+
                             // Build array of badges to show
                             const badges = [];
 
+                            if (
+                              subItem.path === "/storage?tab=unionfs" &&
+                              unionfsIssuesCount > 0
+                            ) {
+                              badges.push({
+                                count: unionfsIssuesCount,
+                                color: "bg-red-500",
+                              });
+                            }
+                            if (
+                              subItem.path === "/storage?tab=raidzfs" &&
+                              raidIssuesCount > 0
+                            ) {
+                              badges.push({
+                                count: raidIssuesCount,
+                                color: "bg-red-500",
+                              });
+                            }
+                            if (isAutoscanOverview && autoscanQueueCount > 0) {
+                              badges.push({
+                                count: autoscanQueueCount,
+                                color: "bg-blue-500",
+                              });
+                            }
+                            if (isAutoscanOverview && autoscanErrorCount > 0) {
+                              badges.push({
+                                count: autoscanErrorCount,
+                                color: "bg-red-500",
+                              });
+                            }
                             if (invitesExpiredBadge) {
                               badges.push({
                                 count: expiredUnusedCount,
@@ -779,12 +1069,6 @@ export default function Sidebar() {
                                 color: "bg-yellow-500",
                               });
                             }
-                            if (vodPlexSyncBadge) {
-                              badges.push({
-                                count: vodStreamsCount,
-                                color: "bg-green-500",
-                              });
-                            }
                             // Uploader: separate badges for active, queue, and failed
                             if (activeUploadsBadge) {
                               badges.push({
@@ -807,6 +1091,18 @@ export default function Sidebar() {
                             if (vpnProxyBadge) {
                               badges.push({
                                 count: vpnErrorCount,
+                                color: "bg-red-500",
+                              });
+                            }
+                            if (vodStreamsLiveBadge) {
+                              badges.push({
+                                count: plexActivityInstanceCount,
+                                color: "bg-green-500",
+                              });
+                            }
+                            if (posterizarrErrorSubBadge) {
+                              badges.push({
+                                count: posterizarrErrorCount,
                                 color: "bg-red-500",
                               });
                             }
@@ -833,20 +1129,26 @@ export default function Sidebar() {
                                   <span className="flex-1 overflow-hidden whitespace-nowrap text-sm">
                                     {subItem.label}
                                   </span>
-                                  {badges.map((badge, index) => (
-                                    <span
-                                      key={index}
-                                      className={`inline-flex items-center justify-center min-w-5 px-1.5 py-0.5 text-xs font-bold rounded-full ${badge.color} text-white`}
-                                    >
-                                      {badge.count}
-                                    </span>
-                                  ))}
+                                  {badges.map((badge, index) => {
+                                    const isLight =
+                                      badge.color.includes("green") ||
+                                      badge.color.includes("yellow") ||
+                                      badge.color.includes("amber") ||
+                                      badge.color.includes("lime");
+                                    return (
+                                      <span
+                                        key={index}
+                                        className={`inline-flex items-center justify-center min-w-5 px-1.5 py-0.5 text-xs font-bold rounded-full ${badge.color} ${isLight ? "text-black" : "text-white"}`}
+                                      >
+                                        {badge.count}
+                                      </span>
+                                    );
+                                  })}
                                 </Link>
                               </li>
                             );
                           })}
-                        </ul>
-                      )}
+                      </ul>
                     </div>
                   );
                 } else if (item.external) {
@@ -854,7 +1156,8 @@ export default function Sidebar() {
                   const Icon = item.icon;
 
                   return (
-                    <li key={item.label} className="relative group">
+                    <StandaloneItem key={item.label} label={item.label} isOpen={isOpen}>
+                    <li className="relative group">
                       <a
                         href={item.external}
                         target="_blank"
@@ -865,16 +1168,16 @@ export default function Sidebar() {
                           transition-all duration-200 relative
                           ${
                             isOpen
-                              ? "px-4 py-3"
-                              : "md:px-2 md:py-3 md:justify-center 2xl:px-4 2xl:justify-start"
+                              ? "px-3 py-2"
+                              : "md:px-2 md:py-3 md:justify-center 2xl:px-3 2xl:py-2 2xl:justify-start"
                           }
                           text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary
                         `}
                         title={!isOpen ? item.label : ""}
                       >
-                        <Icon size={20} className="flex-shrink-0" />
+                        <Icon size={18} className="flex-shrink-0" />
                         <span
-                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap ${
+                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap text-sm ${
                             isOpen ? "" : "md:hidden 2xl:block"
                           }`}
                         >
@@ -888,23 +1191,26 @@ export default function Sidebar() {
                         </div>
                       )}
                     </li>
+                    </StandaloneItem>
                   );
                 } else {
                   // Regular menu item
                   const Icon = item.icon;
                   const active = isActive(item.path);
 
-                  // Check for VOD Streams badge
-                  const isVodStreams = item.path === "/vod-streams";
-                  const showVodStreamsBadge =
-                    isVodStreams && vodStreamsCount > 0;
+                  // Check for NFS Mount issues badge
+                  const isNfsMount = item.path === "/nfs-mount";
+                  const showNfsMountBadge =
+                    isNfsMount && nfsMountIssueCount > 0;
 
-                  // Check for Storage issues badge
-                  const isStorage = item.path === "/storage";
-                  const showStorageBadge = isStorage && storageIssuesCount > 0;
+                  // Check for Posterizarr errors badge
+                  const isPosterizarr = item.path === "/posterizarr";
+                  const showPosterizarrBadge =
+                    isPosterizarr && posterizarrErrorCount > 0;
 
                   return (
-                    <li key={item.path} className="relative group">
+                    <StandaloneItem key={item.path} label={item.label} isOpen={isOpen}>
+                    <li className="relative group">
                       <Link
                         to={item.path}
                         onClick={() => setIsOpen(false)}
@@ -913,8 +1219,8 @@ export default function Sidebar() {
                           transition-all duration-200 relative
                           ${
                             isOpen
-                              ? "px-4 py-3"
-                              : "md:px-2 md:py-3 md:justify-center 2xl:px-4 2xl:justify-start"
+                              ? "px-3 py-2"
+                              : "md:px-2 md:py-3 md:justify-center 2xl:px-3 2xl:py-2 2xl:justify-start"
                           }
                           ${
                             active
@@ -924,30 +1230,30 @@ export default function Sidebar() {
                         `}
                         title={!isOpen ? item.label : ""}
                       >
-                        <Icon size={20} className="flex-shrink-0" />
+                        <Icon size={18} className="flex-shrink-0" />
                         <span
-                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap ${
+                          className={`flex-1 transition-all overflow-hidden whitespace-nowrap text-sm ${
                             isOpen ? "" : "md:hidden 2xl:block"
                           }`}
                         >
                           {item.label}
                         </span>
-                        {showVodStreamsBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-5 px-1.5 py-0.5 text-xs font-bold rounded-full bg-green-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {vodStreamsCount}
-                          </span>
-                        )}
-                        {showStorageBadge && (
+                        {showNfsMountBadge && (
                           <span
                             className={`inline-flex items-center justify-center min-w-5 px-1.5 py-0.5 text-xs font-bold rounded-full bg-red-500 text-white ${
                               isOpen ? "" : "md:hidden 2xl:inline-flex"
                             }`}
                           >
-                            {storageIssuesCount}
+                            {nfsMountIssueCount}
+                          </span>
+                        )}
+                        {showPosterizarrBadge && (
+                          <span
+                            className={`inline-flex items-center justify-center min-w-5 px-1.5 py-0.5 text-xs font-bold rounded-full bg-red-500 text-white ${
+                              isOpen ? "" : "md:hidden 2xl:inline-flex"
+                            }`}
+                          >
+                            {posterizarrErrorCount}
                           </span>
                         )}
                       </Link>
@@ -958,6 +1264,7 @@ export default function Sidebar() {
                         </div>
                       )}
                     </li>
+                    </StandaloneItem>
                   );
                 }
               })}
@@ -967,8 +1274,10 @@ export default function Sidebar() {
           {/* Footer - Hidden when collapsed on tablet */}
           <div
             className={`transition-all overflow-hidden ${
-              isOpen ? "p-4" : "md:p-0 md:h-0 2xl:p-4 2xl:h-auto"
-            }`}
+              isOpen
+                ? "mx-2.5 mb-4 px-3 pt-[18px] border-t"
+                : "md:p-0 md:h-0 2xl:mx-2.5 2xl:mb-4 2xl:px-3 2xl:pt-[18px] 2xl:h-auto 2xl:border-t"
+            } border-theme`}
           >
             <VersionBadge />
           </div>

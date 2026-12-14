@@ -1,5 +1,54 @@
 # CHANGELOG.md
 
+# [4.0.0](https://github.com/cyb3rgh05t/komandorr/compare/v3.3.0...v4.0.0) (2026-12-14)
+
+### ✨ New Features
+
+**VOD Sync reads the VOD panel (Nimbus Admin API)**
+• Live connections now come from the panel's `live_connections` action instead of Plex
+• New `vod_panel` settings (URL, access code, API key) with connection test
+• Background peak tracker records the daily VOD peak (movies + series) every 10 s; live TV is tracked separately for the daily report
+• Sidebar entry and dashboard card hide when the panel is not configured
+
+**Daily Stats (Telegram)**
+• Plex removed from the report
+• New content: live TV peak, VOD peak, service/VPN/NFS errors, Posterizarr created/errors, global traffic (auto MB/GB/TB), UnionFS free/total space, uploads, autoscans, downloads (movies/episodes)
+• Per-day counters persisted in `data/daily_stats.json` (14 days); errors are counted once per incident
+• Configurable report time; modules that are not configured are omitted
+
+**Posterizarr**
+• Telegram notification when a run finished and created items (with per-type breakdown)
+
+### 🎨 UI/UX Improvements
+
+**StreamNet admin panel design**
+• New default `streamnet` theme (flat surfaces, neutral grey, amber accent) – the only theme
+• Admin-style top bar with breadcrumb, "Live" pill and clock; wide content column
+• Unified `StatCard` metric tiles and dashboard panels on every page
+• Sidebar: accent section headers, always open, no icons/chevrons, tinted active item
+
+**Sidebar badges**
+• Badges sit on the subtabs, not on the section header: UnionFS Storage / RAID & ZFS Arrays, Autoscan Overview, Uploads Overview
+
+**Telegram messages**
+• Readable footer `🕐 DD.MM.YYYY · HH:MM:SS TZ`
+• Error texts are HTML-escaped and multiple problems are shown as a bullet list
+
+**Ping & Traffic Consolidation**
+• Combined the Ping and Traffic experience into a shared monitor view with unified status and traffic summaries
+• Added traffic mini-cards to the service item entries in the combined view
+• Removed the dedicated traffic charts from the Traffic page
+
+### 🗑️ Removed
+
+• Webplayer and External Apps (pages, routes, settings, API)
+• VPN Manager monitor page from routing and sidebar
+• Plex-based VOD Sync data (downloads, transcodes, library scans)
+
+### 🐛 Bug Fixes
+
+• Traffic agent: stop log spam and auto-shut down for removed services
+
 # [3.3.0](https://github.com/cyb3rgh05t/komandorr/compare/v3.2.0...v3.3.0) (2026-04-05)
 
 ### ✨ New Features

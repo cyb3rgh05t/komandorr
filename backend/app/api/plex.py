@@ -1,15 +1,16 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, HttpUrl
 import httpx
 import json
 import shutil
 from pathlib import Path
-from typing import Optional, cast, Dict, Any
+from typing import Optional, cast, Dict, Any, List
 from datetime import datetime, timezone, timedelta
 
 from app.utils.logger import logger
-from app.database import db, PlexStatsDB
+from app.utils.localtime import local_date_str
+from app.database import db, PlexStatsDB, DailyPeakDB
 from app.services.redis_cache import cache_get, cache_set, cache_delete
 
 router = APIRouter(prefix="/api/plex", tags=["plex"])
@@ -21,6 +22,7 @@ _logged_not_configured = False
 _activity_cache: Dict[str, Any] = {
     "data": None,
     "last_fetched": None,
+    "instance_id": None,
     "ttl_seconds": 5,
     "hits": 0,
     "misses": 0,
@@ -67,11 +69,71 @@ class UpdatePeakRequest(BaseModel):
     peak_concurrent: int
 
 
-def load_plex_config() -> Optional[dict]:
-    """Load Plex configuration from config.json (via settings)"""
+def get_plex_instances() -> List[dict]:
+    """Return all configured Plex instances."""
+    from app.config import settings
+
+    return list(settings.PLEX_INSTANCES) if settings.PLEX_INSTANCES else []
+
+
+def get_sync_instance_id() -> Optional[str]:
+    """Return the Plex instance_id configured for VOD Sync, if any."""
+    try:
+        config_path = Path(__file__).parent.parent.parent / "data" / "config.json"
+        if not config_path.exists():
+            return None
+        with open(config_path, "r") as f:
+            data = json.load(f)
+        sync_id = (data.get("plex_sync") or {}).get("instance_id") or ""
+        return sync_id or None
+    except Exception as e:
+        logger.debug(f"Could not read plex_sync.instance_id: {e}")
+        return None
+
+
+def load_plex_config(instance_id: Optional[str] = None) -> Optional[dict]:
+    """Load Plex configuration for a specific instance, or first instance if none specified."""
     try:
         from app.config import settings
 
+        instances = settings.PLEX_INSTANCES
+        if instances:
+            # When no instance_id is provided, prefer the one configured for
+            # VOD Sync so background services and shared endpoints don't drift
+            # whenever the user reorders Plex instances in settings.
+            requested_explicitly = bool(instance_id)
+            if not instance_id:
+                instance_id = get_sync_instance_id()
+            if instance_id:
+                for inst in instances:
+                    if inst.get("id") == instance_id:
+                        return {
+                            "url": inst.get("url", ""),
+                            "token": inst.get("token", ""),
+                            "server_name": inst.get(
+                                "server_name", inst.get("name", "Plex Server")
+                            ),
+                        }
+                # Explicit request for a missing instance → None.
+                # Implicit (sync) lookup that didn't resolve → fall back to first.
+                if requested_explicitly:
+                    logger.warning(f"Plex instance '{instance_id}' not found")
+                    return None
+                logger.debug(
+                    f"plex_sync.instance_id '{instance_id}' not found, "
+                    "falling back to first Plex instance"
+                )
+            # Return first instance
+            first = instances[0]
+            return {
+                "url": first.get("url", ""),
+                "token": first.get("token", ""),
+                "server_name": first.get(
+                    "server_name", first.get("name", "Plex Server")
+                ),
+            }
+
+        # Legacy fallback
         if settings.PLEX_SERVER_URL and settings.PLEX_SERVER_TOKEN:
             logger.debug(
                 f"Loaded Plex config from config.json: {settings.PLEX_SERVER_URL}"
@@ -92,7 +154,7 @@ def save_plex_config(
     config: dict,
     server_name: Optional[str] = None,
 ) -> bool:
-    """Save Plex configuration to config.json"""
+    """Save Plex configuration to config.json (multi-instance format)"""
     try:
         from pathlib import Path
         import json
@@ -105,12 +167,56 @@ def save_plex_config(
             with open(config_path, "r") as f:
                 config_data = json.load(f)
 
-        # Update plex section
-        config_data["plex"] = {
-            "server_url": config["url"],
-            "server_token": config["token"],
-            "server_name": server_name or "Plex Server",
-        }
+        url = config["url"]
+        token = config["token"]
+        name = server_name or "Plex Server"
+
+        # Get existing plex config
+        plex_config = config_data.get("plex", {})
+        existing_instances = plex_config.get("instances", [])
+
+        # If old format, migrate the existing entry first
+        if not existing_instances and (
+            plex_config.get("server_url") or plex_config.get("server_token")
+        ):
+            old_url = plex_config.get("server_url", "")
+            old_token = plex_config.get("server_token", "")
+            old_name = plex_config.get("server_name", "Plex Server")
+            if old_url or old_token:
+                existing_instances = [
+                    {
+                        "id": "plex-default",
+                        "name": old_name,
+                        "url": old_url,
+                        "token": old_token,
+                        "server_name": old_name,
+                    }
+                ]
+
+        # Check if this server already exists (match by url)
+        found = False
+        for inst in existing_instances:
+            if inst.get("url") == url:
+                inst["token"] = token
+                inst["server_name"] = name
+                inst["name"] = inst.get("name") or name
+                found = True
+                break
+
+        if not found:
+            new_id = f"plex-{name.lower().replace(' ', '-')}-migrated"
+            existing_instances.append(
+                {
+                    "id": new_id,
+                    "name": name,
+                    "url": url,
+                    "token": token,
+                    "server_name": name,
+                }
+            )
+
+        # Save in new multi-instance format
+        config_data["plex"] = {"instances": existing_instances}
 
         # Save back to file
         with open(config_path, "w") as f:
@@ -119,11 +225,14 @@ def save_plex_config(
         # Update runtime settings
         from app.config import settings
 
-        settings.PLEX_SERVER_URL = config["url"]
-        settings.PLEX_SERVER_TOKEN = config["token"]
-        settings.PLEX_SERVER_NAME = server_name or "Plex Server"
+        settings.PLEX_SERVER_URL = url
+        settings.PLEX_SERVER_TOKEN = token
+        settings.PLEX_SERVER_NAME = name
+        settings.PLEX_INSTANCES = existing_instances
 
-        logger.info(f"Plex configuration saved to config.json")
+        logger.info(
+            f"Plex configuration saved to config.json ({len(existing_instances)} instances)"
+        )
         return True
     except Exception as e:
         logger.error(f"Error saving Plex config: {e}")
@@ -369,11 +478,61 @@ async def validate_plex_connection(
         return False, str(e), None, 0, 0, 0
 
 
+@router.get("/instances")
+async def get_plex_instances_endpoint():
+    """Return list of configured Plex instances with connectivity status."""
+    instances = get_plex_instances()
+    if not instances:
+        # Legacy fallback — build single instance from flat config
+        config = load_plex_config()
+        if config and config.get("url"):
+            instances = [
+                {
+                    "id": "plex-default",
+                    "name": config.get("server_name", "Plex Server"),
+                    "url": config["url"],
+                }
+            ]
+        else:
+            return {"instances": []}
+
+    results = []
+    async with httpx.AsyncClient(timeout=5.0, verify=False) as client:
+        for inst in instances:
+            url = (inst.get("url") or "").rstrip("/")
+            token = inst.get("token", "")
+            connected = False
+            server_name = inst.get("server_name", inst.get("name", "Plex Server"))
+            if url and token:
+                try:
+                    resp = await client.get(
+                        f"{url}/",
+                        headers={"X-Plex-Token": token, "Accept": "application/json"},
+                    )
+                    if resp.status_code == 200:
+                        connected = True
+                        data = resp.json()
+                        server_name = data.get("MediaContainer", {}).get(
+                            "friendlyName", server_name
+                        )
+                except Exception:
+                    pass
+            results.append(
+                {
+                    "id": inst.get("id", "plex-default"),
+                    "name": inst.get("name", server_name),
+                    "server_name": server_name,
+                    "connected": connected,
+                }
+            )
+    return {"instances": results}
+
+
 @router.get("/users/count")
-async def get_plex_users_count():
+async def get_plex_users_count(instance_id: Optional[str] = Query(None)):
     """Get count of Plex server shared users via plex.tv API"""
     try:
-        config = load_plex_config()
+        config = load_plex_config(instance_id)
         if not config or not config.get("url") or not config.get("token"):
             return {"count": 0}
 
@@ -521,13 +680,6 @@ async def validate_plex(request: PlexValidateRequest):
     )
 
     if is_valid:
-        # Save the server name to config.json when validation succeeds
-        config_data = {
-            "url": request.url.rstrip("/"),
-            "token": request.token,
-        }
-        save_plex_config(config_data, server_name)
-
         return PlexValidateResponse(
             valid=True,
             message=f"Successfully connected to {server_name} ({total_users} users, {total_movies} movies, {total_tv_shows} TV shows)",
@@ -591,9 +743,9 @@ async def debug_raw_activities():
 
 
 @router.get("/activities")
-async def get_plex_activities():
+async def get_plex_activities(instance_id: Optional[str] = Query(None)):
     """Get current Plex download/sync activities with caching"""
-    config = load_plex_config()
+    config = load_plex_config(instance_id)
 
     if not config:
         global _logged_not_configured
@@ -602,9 +754,10 @@ async def get_plex_activities():
             _logged_not_configured = True
         return {"error": True, "message": "Plex not configured", "activities": []}
 
-    # Check Redis cache first
+    # Check Redis cache first (instance-specific key)
+    cache_suffix = f":{instance_id}" if instance_id else ""
     now = datetime.now()
-    redis_cached = cache_get("plex:activities")
+    redis_cached = cache_get(f"plex:activities{cache_suffix}")
     if redis_cached:
         logger.debug("Returning cached activities from Redis")
         _activity_cache["hits"] += 1
@@ -612,10 +765,11 @@ async def get_plex_activities():
         redis_copy["cached"] = True
         return redis_copy
 
-    # Fallback to in-process cache
+    # Fallback to in-process cache (only when serving the SAME instance)
     if (
         _activity_cache["data"] is not None
         and _activity_cache["last_fetched"] is not None
+        and _activity_cache.get("instance_id") == instance_id
     ):
 
         elapsed = (now - _activity_cache["last_fetched"]).total_seconds()
@@ -746,16 +900,22 @@ async def get_plex_activities():
             # Update caches
             _activity_cache["data"] = response
             _activity_cache["last_fetched"] = now
+            _activity_cache["instance_id"] = instance_id
             cache_set(
-                "plex:activities", response, ttl_seconds=_activity_cache["ttl_seconds"]
+                f"plex:activities{cache_suffix}",
+                response,
+                ttl_seconds=_activity_cache["ttl_seconds"],
             )
 
             return response
 
     except Exception as e:
         logger.error(f"Error fetching Plex activities: {e}", exc_info=True)
-        # Return cached data if available, even if stale
-        if _activity_cache["data"]:
+        # Return cached data if available, even if stale (only for matching instance)
+        if (
+            _activity_cache["data"]
+            and _activity_cache.get("instance_id") == instance_id
+        ):
             logger.warning("Returning stale cache due to fetch error")
             stale_response = _activity_cache["data"].copy()
             stale_response["cached"] = True
@@ -835,10 +995,10 @@ async def get_plex_stats():
 
 
 @router.get("/stats/live")
-async def get_live_plex_stats():
+async def get_live_plex_stats(instance_id: Optional[str] = Query(None)):
     """Get live Plex statistics by fetching directly from Plex server"""
     try:
-        config = load_plex_config()
+        config = load_plex_config(instance_id)
         if not config:
             return {
                 "total_users": 0,
@@ -849,7 +1009,8 @@ async def get_live_plex_stats():
                 "error": "Plex not configured",
             }
 
-        cached = cache_get("plex:stats_live")
+        cache_suffix = f":{instance_id}" if instance_id else ""
+        cached = cache_get(f"plex:stats_live{cache_suffix}")
         if cached:
             cached_copy = cached.copy()
             cached_copy["cached"] = True
@@ -873,7 +1034,7 @@ async def get_live_plex_stats():
             "server_name": server_name,
         }
 
-        cache_set("plex:stats_live", response, ttl_seconds=30)
+        cache_set(f"plex:stats_live{cache_suffix}", response, ttl_seconds=30)
 
         return response
     except Exception as e:
@@ -890,7 +1051,7 @@ async def get_live_plex_stats():
 
 @router.post("/stats/peak")
 async def update_peak_concurrent(request: UpdatePeakRequest):
-    """Update peak concurrent activities count"""
+    """Update peak concurrent activities count and daily peak"""
     try:
         session = db.get_session()
         try:
@@ -904,17 +1065,37 @@ async def update_peak_concurrent(request: UpdatePeakRequest):
                 )
                 session.add(stats)
             else:
-                # Only update if new value is higher
+                # Only update all-time if new value is higher
                 if request.peak_concurrent > stats.peak_concurrent:  # type: ignore
                     stats.peak_concurrent = request.peak_concurrent  # type: ignore
                     stats.last_updated = datetime.now(timezone.utc).replace(tzinfo=None)  # type: ignore
 
+            # Also track daily peak
+            today = local_date_str()
+            daily = session.query(DailyPeakDB).filter(DailyPeakDB.date == today).first()
+            if not daily:
+                daily = DailyPeakDB(
+                    date=today,
+                    peak_concurrent=request.peak_concurrent,
+                    updated_at=datetime.now(timezone.utc).replace(tzinfo=None),
+                )
+                session.add(daily)
+            else:
+                if request.peak_concurrent > daily.peak_concurrent:  # type: ignore
+                    daily.peak_concurrent = request.peak_concurrent  # type: ignore
+                    daily.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)  # type: ignore
+
             session.commit()
             session.refresh(stats)
+            session.refresh(daily)
+
+            # Invalidate plex:stats cache so GET /stats returns fresh data
+            cache_delete("plex:stats")
 
             return {
                 "success": True,
                 "peak_concurrent": stats.peak_concurrent,  # type: ignore
+                "daily_peak": daily.peak_concurrent,  # type: ignore
                 "last_updated": stats.last_updated.isoformat() if stats.last_updated else None,  # type: ignore
             }
         finally:
@@ -924,6 +1105,28 @@ async def update_peak_concurrent(request: UpdatePeakRequest):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error updating peak concurrent: {str(e)}",
+        )
+
+
+@router.get("/stats/daily-peaks")
+async def get_daily_peaks(days: int = 30):
+    """Get daily peak concurrent streams for the last N days (0 = all)"""
+    try:
+        session = db.get_session()
+        try:
+            query = session.query(DailyPeakDB)
+            if days > 0:
+                cutoff = local_date_str(days_ago=days)
+                query = query.filter(DailyPeakDB.date >= cutoff)
+            peaks = query.order_by(DailyPeakDB.date.asc()).all()
+            return [{"date": p.date, "peak": p.peak_concurrent} for p in peaks]
+        finally:
+            session.close()
+    except Exception as e:
+        logger.error(f"Error getting daily peaks: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(e),
         )
 
 
@@ -957,10 +1160,10 @@ async def reset_peak_concurrent():
 
 
 @router.get("/media/recent")
-async def get_recent_media():
+async def get_recent_media(instance_id: Optional[str] = Query(None)):
     """Get recent media items with posters from Plex server"""
     try:
-        config = load_plex_config()
+        config = load_plex_config(instance_id)
         if not config:
             return {"items": [], "not_configured": True}
 
@@ -968,7 +1171,8 @@ async def get_recent_media():
         token = config["token"]
 
         # Cache recent media for a few minutes to avoid repeated heavy calls
-        cached = cache_get("plex:recent_media")
+        cache_suffix = f":{instance_id}" if instance_id else ""
+        cached = cache_get(f"plex:recent_media{cache_suffix}")
         if cached:
             cached_copy = cached.copy()
             cached_copy["cached"] = True
@@ -1037,7 +1241,7 @@ async def get_recent_media():
             response = {"media": media_items[:30]}  # Return max 30 items
 
             # Cache the payload (5 minutes)
-            cache_set("plex:recent_media", response, ttl_seconds=300)
+            cache_set(f"plex:recent_media{cache_suffix}", response, ttl_seconds=300)
 
             return response
 
@@ -1103,13 +1307,13 @@ async def proxy_plex_image(url: str):
 
 
 @router.get("/sessions")
-async def get_plex_sessions():
+async def get_plex_sessions(instance_id: Optional[str] = Query(None)):
     """
     Get live Plex sessions (currently streaming users)
     Similar to Wizarr's activity monitoring
     """
     try:
-        plex_config = load_plex_config()
+        plex_config = load_plex_config(instance_id)
 
         if (
             not plex_config
@@ -1126,7 +1330,8 @@ async def get_plex_sessions():
         token = plex_config["token"]
 
         # Short TTL cache to reduce repeated hits while keeping it fresh
-        redis_cached = cache_get("plex:sessions")
+        cache_suffix = f":{instance_id}" if instance_id else ""
+        redis_cached = cache_get(f"plex:sessions{cache_suffix}")
         if redis_cached:
             redis_copy = redis_cached.copy()
             redis_copy["cached"] = True
@@ -1355,7 +1560,7 @@ async def get_plex_sessions():
             }
 
             # Cache the result with a short TTL (10s)
-            cache_set("plex:sessions", response, ttl_seconds=10)
+            cache_set(f"plex:sessions{cache_suffix}", response, ttl_seconds=10)
 
             return response
 
@@ -1617,20 +1822,20 @@ async def warm_caches():
     """Manually trigger cache warming (admin only)"""
     try:
         # Warm activities cache
-        await get_plex_activities()
+        await get_plex_activities(instance_id=None)
 
         # Warm watch history cache
         await get_watch_history()
 
         # Warm sessions cache
-        await get_plex_sessions()
+        await get_plex_sessions(instance_id=None)
 
         # Warm stats caches
         await get_plex_stats()
-        await get_live_plex_stats()
+        await get_live_plex_stats(instance_id=None)
 
         # Warm recent media cache
-        await get_recent_media()
+        await get_recent_media(instance_id=None)
 
         # Force refresh stats cache
         from app.services.stats_cache import stats_cache

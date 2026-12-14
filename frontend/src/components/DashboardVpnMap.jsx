@@ -234,12 +234,12 @@ export default function DashboardVpnMap({ containers = [], vpnInfoMap = {} }) {
   }
 
   return (
-    <div className="bg-theme-card border border-theme rounded-xl overflow-hidden">
+    <div className="adm-panel bg-theme-card border border-theme rounded-xl overflow-hidden h-full flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-theme">
-        <div className="flex items-center gap-2">
-          <Globe className="w-4 h-4 text-theme-primary" />
-          <span className="text-sm font-semibold text-theme-text">
+      <div className="flex items-center justify-between mx-4 mt-3.5 pb-2.5 border-b border-theme shrink-0">
+        <div className="flex items-center gap-2.5">
+          <Globe className="w-[18px] h-[18px] text-theme-primary" />
+          <span className="text-[15px] font-semibold text-theme-text">
             VPN Connection Map
           </span>
         </div>
@@ -267,8 +267,8 @@ export default function DashboardVpnMap({ containers = [], vpnInfoMap = {} }) {
       </div>
 
       {/* Map */}
-      <div className="relative">
-        <div className="absolute inset-0 pointer-events-none z-10">
+      <div className="relative flex-1 min-h-0 flex flex-col">
+        <div className="vpn-map-fade absolute inset-0 pointer-events-none z-10">
           <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-theme-card/80 to-transparent" />
           <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-theme-card/80 to-transparent" />
           <div className="absolute top-0 left-0 bottom-0 w-4 bg-gradient-to-r from-theme-card/60 to-transparent" />
@@ -276,8 +276,8 @@ export default function DashboardVpnMap({ containers = [], vpnInfoMap = {} }) {
         </div>
 
         <div
-          className="bg-[#050505]"
-          style={{ height: "350px", overflow: "hidden" }}
+          className="bg-[#050505] flex-1 min-h-0"
+          style={{ overflow: "hidden" }}
         >
           <ComposableMap
             projection="geoNaturalEarth1"
@@ -506,7 +506,7 @@ export default function DashboardVpnMap({ containers = [], vpnInfoMap = {} }) {
                   key={m.country}
                   className="bg-theme-card/95 backdrop-blur-md border border-theme rounded-xl shadow-2xl shadow-black/40 overflow-hidden min-w-[220px]"
                 >
-                  <div className="px-3.5 py-2.5 border-b border-theme">
+                  <div className="px-3.5 py-2.5">
                     <div className="flex items-center gap-2">
                       <MapPin className="w-3.5 h-3.5 text-theme-primary" />
                       <span className="text-sm font-semibold text-theme-text">

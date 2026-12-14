@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "../context/ToastContext";
 import {
@@ -16,6 +17,33 @@ import {
   Disc3,
 } from "lucide-react";
 import { api } from "../services/api";
+import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
+
+const STORAGE_CRITICAL_FREE_GB = 1024;
+const STORAGE_WARNING_FREE_GB = 10 * 1024;
+
+const getStorageStatusClasses = (freeGB) => {
+  if (freeGB < STORAGE_CRITICAL_FREE_GB) {
+    return {
+      background: "bg-red-500/10 border-red-500/30",
+      text: "text-red-400",
+      bar: "bg-red-500",
+    };
+  }
+  if (freeGB <= STORAGE_WARNING_FREE_GB) {
+    return {
+      background: "bg-yellow-500/10 border-yellow-500/30",
+      text: "text-yellow-400",
+      bar: "bg-yellow-500",
+    };
+  }
+  return {
+    background: "bg-theme-hover border-theme-border",
+    text: "text-emerald-400",
+    bar: "bg-emerald-500",
+  };
+};
 
 // Format storage size to appropriate unit (B, KB, MB, GB, TB)
 // Input is in GB (gigabytes)
@@ -174,6 +202,10 @@ const StorageServiceCard = ({ service, t }) => {
   );
   const averageUsage =
     totalCapacity > 0 ? (totalUsed / totalCapacity) * 100 : 0;
+  const lowestFree = storage.storage_paths.length
+    ? Math.min(...storage.storage_paths.map((path) => path.free))
+    : Infinity;
+  const storageStatus = getStorageStatusClasses(lowestFree);
 
   const healthyRaids = storage.raid_arrays.filter(
     (r) => r.status === "healthy",
@@ -259,7 +291,7 @@ const StorageServiceCard = ({ service, t }) => {
 
       {/* Storage Overview */}
       <div className="grid grid-cols-3 gap-3 mb-4">
-        <div className="bg-theme-bg-primary/50 rounded-lg p-3 border border-theme-border">
+        <div className="bg-theme-hover rounded-lg p-3 border border-theme-border">
           <div className="text-theme-text-muted text-xs mb-1">
             {t("storage.total", "Total")}
           </div>
@@ -267,7 +299,7 @@ const StorageServiceCard = ({ service, t }) => {
             {formatStorageSize(totalCapacity)}
           </div>
         </div>
-        <div className="bg-theme-bg-primary/50 rounded-lg p-3 border border-theme-border">
+        <div className="bg-theme-hover rounded-lg p-3 border border-theme-border">
           <div className="text-theme-text-muted text-xs mb-1">
             {t("storage.used", "Used")}
           </div>
@@ -275,11 +307,13 @@ const StorageServiceCard = ({ service, t }) => {
             {formatStorageSize(totalUsed)}
           </div>
         </div>
-        <div className="bg-theme-bg-primary/50 rounded-lg p-3 border border-theme-border">
+        <div
+          className={`rounded-lg p-3 border ${storageStatus.background}`}
+        >
           <div className="text-theme-text-muted text-xs mb-1">
             {t("storage.free", "Free")}
           </div>
-          <div className="text-green-400 font-semibold text-lg">
+          <div className={`${storageStatus.text} font-semibold text-lg`}>
             {formatStorageSize(totalFree)}
           </div>
         </div>
@@ -297,13 +331,7 @@ const StorageServiceCard = ({ service, t }) => {
         </div>
         <div className="relative h-2 bg-theme-hover rounded-full overflow-hidden">
           <div
-            className={`h-full rounded-full transition-all duration-500 ${
-              averageUsage > 90
-                ? "bg-red-500"
-                : averageUsage > 75
-                  ? "bg-yellow-500"
-                  : "bg-purple-500"
-            }`}
+            className={`h-full rounded-full transition-all duration-500 ${storageStatus.bar}`}
             style={{ width: `${Math.min(averageUsage, 100)}%` }}
           />
         </div>
@@ -339,19 +367,24 @@ const StorageServiceCard = ({ service, t }) => {
               {storage.storage_paths.length})
             </div>
             <div className="flex flex-wrap gap-2">
-              {storage.storage_paths.map((path, idx) => (
-                <div
-                  key={idx}
-                  className="inline-flex items-center gap-2 bg-theme-bg-primary/50 px-2.5 py-1.5 rounded text-xs"
-                >
-                  <span className="text-theme-text font-mono">
-                    {path.path.split("/").pop() || path.path}
-                  </span>
-                  <span className="bg-purple-500/20 text-purple-400 px-2 py-0.5 rounded font-medium">
-                    {formatStorageSize(path.total)}
-                  </span>
-                </div>
-              ))}
+              {storage.storage_paths.map((path, idx) => {
+                const pathStatus = getStorageStatusClasses(path.free);
+                return (
+                  <div
+                    key={idx}
+                    className={`inline-flex items-center gap-2 border px-2.5 py-1.5 rounded text-xs ${pathStatus.background}`}
+                  >
+                    <span className="text-theme-text font-mono">
+                      {path.path.split("/").pop() || path.path}
+                    </span>
+                    <span
+                      className={`bg-theme-bg/40 px-2 py-0.5 rounded font-medium ${pathStatus.text}`}
+                    >
+                      {formatStorageSize(path.total)}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -393,20 +426,23 @@ const StorageServiceCard = ({ service, t }) => {
               {storage.storage_paths.map((path, idx) => (
                 <div
                   key={idx}
-                  className="bg-theme-bg-primary/30 rounded p-2 text-xs"
+                  className={`border rounded p-2 text-xs ${getStorageStatusClasses(path.free).background}`}
                 >
                   <div className="flex justify-between items-center mb-1">
                     <span className="text-theme-text font-mono">
                       {path.path}
                     </span>
-                    <span className="text-theme-text-muted">
+                    <span className={getStorageStatusClasses(path.free).text}>
                       {path.percent.toFixed(1)}%
                     </span>
                   </div>
                   <div className="text-theme-text-muted">
                     {formatStorageSize(path.used)} /{" "}
                     {formatStorageSize(path.total)} (
-                    {formatStorageSize(path.free)} free)
+                    <span className={getStorageStatusClasses(path.free).text}>
+                      {formatStorageSize(path.free)} free
+                    </span>
+                    )
                   </div>
                 </div>
               ))}
@@ -423,7 +459,7 @@ const StorageServiceCard = ({ service, t }) => {
                 {storage.raid_arrays.map((raid, idx) => (
                   <div
                     key={idx}
-                    className="bg-theme-bg-primary/30 rounded p-2 text-xs"
+                    className="bg-theme-hover border border-theme-border rounded p-2 text-xs"
                   >
                     <div className="flex justify-between items-center mb-2">
                       <span className="text-theme-text font-mono">
@@ -484,7 +520,7 @@ const StorageServiceCard = ({ service, t }) => {
                 {zfsPools.map((pool, idx) => (
                   <div
                     key={idx}
-                    className="bg-theme-bg-primary/30 rounded p-2 text-xs"
+                    className="bg-theme-hover border border-theme-border rounded p-2 text-xs"
                   >
                     <div className="flex justify-between items-center mb-2">
                       <span className="text-theme-text font-mono">
@@ -559,6 +595,14 @@ const Storage = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlTab = searchParams.get("tab");
+  const storageTab = urlTab === "raidzfs" ? "raidzfs" : "unionfs";
+  const setStorageTab = (tab) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", tab);
+    setSearchParams(next, { replace: true });
+  };
 
   // Fetch services with storage data
   const {
@@ -726,189 +770,177 @@ const Storage = () => {
 
   return (
     <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
-      {/* Header with Search & Refresh */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-        <div className="relative w-full sm:max-w-xs">
-          <Search
-            className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
-            size={18}
-          />
-          <input
-            type="text"
-            placeholder={t("storage.searchPlaceholder", "Search servers...")}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-theme-card border border-theme rounded-lg text-sm text-theme-text placeholder-theme-text-muted focus:outline-none focus:ring-2 focus:ring-theme-primary/50 focus:border-theme-primary transition-all"
-          />
-        </div>
-
-        <button
-          onClick={handleRefresh}
-          disabled={isRefreshing || isFetching || isFetchingSummary}
-          className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 w-full sm:w-auto"
-        >
-          <RefreshCw
-            size={16}
-            className={`text-theme-primary ${
-              isRefreshing || isFetching || isFetchingSummary
-                ? "animate-spin"
-                : ""
-            }`}
-          />
-          <span className="text-xs sm:text-sm">
-            {isRefreshing || isFetching || isFetchingSummary
-              ? t("common.refreshing", "Refreshing")
-              : t("storage.refresh", "Refresh")}
-          </span>
-        </button>
-      </div>
+      <PageHeader
+        icon={HardDrive}
+        title={t("nav.storage", "Storage")}
+        actions={
+          <>
+            <button
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50"
+            >
+              <RefreshCw
+                size={16}
+                className={`text-theme-primary ${
+                  isRefreshing ? "animate-spin" : ""
+                }`}
+              />
+              <span className="text-xs sm:text-sm">
+                {isRefreshing
+                  ? t("common.refreshing", "Refreshing")
+                  : t("storage.refresh", "Refresh")}
+              </span>
+            </button>
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
+                size={18}
+              />
+              <input
+                type="text"
+                placeholder={t(
+                  "storage.searchPlaceholder",
+                  "Search servers...",
+                )}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-theme-card border border-theme rounded-lg text-sm text-theme-text placeholder-theme-text-muted focus:outline-none focus:ring-2 focus:ring-theme-primary/50 focus:border-theme-primary transition-all"
+              />
+            </div>
+          </>
+        }
+      />
 
       {/* Summary Cards - Status Overview */}
       {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+          {/* Storage Raidz count (RAID + ZFS arrays) */}
+          <StatCard
+            label={t("storage.storageRaidz", "Storage Raidz")}
+            value={zfsStats.total}
+            icon={Disc3}
+            color="cyan-500"
+          />
+
           {/* UnionFS paths count */}
-          <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-theme-primary hover:bg-theme-primary/10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <HardDrive className="w-3 h-3 text-theme-primary" />
-                  UnionFS Paths
-                </p>
-                <p className="text-2xl font-bold text-theme-text mt-1">
-                  {unionfsCount}
-                </p>
-              </div>
-              <HardDrive className="w-8 h-8 text-theme-primary/50" />
-            </div>
-          </div>
+          <StatCard
+            label="UnionFS Paths"
+            value={unionfsCount}
+            icon={HardDrive}
+            color="theme-primary"
+            valueClass="text-theme-text"
+          />
 
           {/* Total Capacity (UnionFS only) */}
-          <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-purple-500/50 hover:bg-purple-500/10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Database className="w-3 h-3 text-purple-500" />
-                  {t("storage.totalCapacity", "Capacity")}
-                </p>
-                <p className="text-2xl font-bold text-purple-500 mt-1">
-                  {formatStorageSize(unionfsStats.capacity)}
-                </p>
-              </div>
-              <Database className="w-8 h-8 text-purple-500/50" />
-            </div>
-          </div>
+          <StatCard
+            label={t("storage.totalCapacity", "Capacity")}
+            value={formatStorageSize(unionfsStats.capacity)}
+            icon={Database}
+            color="purple-500"
+          />
 
           {/* Total Used (UnionFS only) */}
-          <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-blue-500/50 hover:bg-blue-500/10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <HardDrive className="w-3 h-3 text-blue-500" />
-                  {t("storage.totalUsed", "Used")}
-                </p>
-                <p className="text-2xl font-bold text-blue-500 mt-1">
-                  {formatStorageSize(unionfsStats.used)}
-                </p>
-              </div>
-              <HardDrive className="w-8 h-8 text-blue-500/50" />
-            </div>
-          </div>
+          <StatCard
+            label={t("storage.totalUsed", "Used")}
+            value={formatStorageSize(unionfsStats.used)}
+            icon={HardDrive}
+            color="blue-500"
+          />
 
           {/* Total Free (UnionFS only) */}
-          <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-green-500/50 hover:bg-green-500/10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Activity className="w-3 h-3 text-green-500" />
-                  {t("storage.totalFree", "Free")}
-                </p>
-                <p className="text-2xl font-bold text-green-500 mt-1">
-                  {formatStorageSize(unionfsStats.free)}
-                </p>
-              </div>
-              <Activity className="w-8 h-8 text-green-500/50" />
-            </div>
-          </div>
+          <StatCard
+            label={t("storage.totalFree", "Free")}
+            value={formatStorageSize(unionfsStats.free)}
+            icon={Activity}
+            color="green-500"
+          />
 
           {/* RAID/ZFS Status */}
-          <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-yellow-500/50 hover:bg-yellow-500/10">
-            <div className="flex items-center justify-between">
-              <div className="w-full">
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Disc3 className="w-3 h-3 text-yellow-500" />
-                  {t("storage.raidStatus", "Arrays Status")}
-                </p>
-                <div className="mt-2 space-y-1.5">
-                  {/* mdadm RAID Arrays */}
-                  <div className="flex items-center gap-1.5 text-xs">
+          <StatCard
+            label={t("storage.raidStatus", "Arrays Status")}
+            icon={Disc3}
+            color="yellow-500"
+            valueClass="text-xs font-normal"
+            value={
+              <span className="flex flex-col gap-1.5 mt-1">
+                {[
+                  { name: "RAID", stats: raidStats },
+                  { name: "ZFS", stats: zfsStats },
+                ].map(({ name, stats }) => (
+                  <span
+                    key={name}
+                    className="flex items-center gap-1.5 text-xs"
+                  >
                     <span className="text-theme-text-muted min-w-[40px]">
-                      RAID:
+                      {name}:
                     </span>
-                    <div className="flex gap-1.5">
-                      {raidStats.total === 0 && (
+                    <span className="flex gap-1.5">
+                      {stats.total === 0 && (
                         <span className="text-theme-text-muted">-</span>
                       )}
-                      {raidStats.healthy > 0 && (
-                        <div className="bg-green-500/10 px-2 py-0.5 rounded text-green-400 font-medium flex items-center gap-1">
-                          <span>{raidStats.healthy}</span>
+                      {stats.healthy > 0 && (
+                        <span className="bg-green-500/10 px-2 py-0.5 rounded text-green-400 font-medium flex items-center gap-1">
+                          <span>{stats.healthy}</span>
                           <span>✓</span>
-                        </div>
+                        </span>
                       )}
-                      {raidStats.degraded > 0 && (
-                        <div className="bg-yellow-500/10 px-2 py-0.5 rounded text-yellow-400 font-medium flex items-center gap-1">
-                          <span>{raidStats.degraded}</span>
+                      {stats.degraded > 0 && (
+                        <span className="bg-yellow-500/10 px-2 py-0.5 rounded text-yellow-400 font-medium flex items-center gap-1">
+                          <span>{stats.degraded}</span>
                           <span>⚠</span>
-                        </div>
+                        </span>
                       )}
-                      {raidStats.failed > 0 && (
-                        <div className="bg-red-500/10 px-2 py-0.5 rounded text-red-400 font-medium flex items-center gap-1">
-                          <span>{raidStats.failed}</span>
+                      {stats.failed > 0 && (
+                        <span className="bg-red-500/10 px-2 py-0.5 rounded text-red-400 font-medium flex items-center gap-1">
+                          <span>{stats.failed}</span>
                           <span>✗</span>
-                        </div>
+                        </span>
                       )}
-                    </div>
-                  </div>
-                  {/* ZFS Pools */}
-                  <div className="flex items-center gap-1.5 text-xs">
-                    <span className="text-theme-text-muted min-w-[40px]">
-                      ZFS:
                     </span>
-                    <div className="flex gap-1.5">
-                      {zfsStats.total === 0 && (
-                        <span className="text-theme-text-muted">-</span>
-                      )}
-                      {zfsStats.healthy > 0 && (
-                        <div className="bg-green-500/10 px-2 py-0.5 rounded text-green-400 font-medium flex items-center gap-1">
-                          <span>{zfsStats.healthy}</span>
-                          <span>✓</span>
-                        </div>
-                      )}
-                      {zfsStats.degraded > 0 && (
-                        <div className="bg-yellow-500/10 px-2 py-0.5 rounded text-yellow-400 font-medium flex items-center gap-1">
-                          <span>{zfsStats.degraded}</span>
-                          <span>⚠</span>
-                        </div>
-                      )}
-                      {zfsStats.failed > 0 && (
-                        <div className="bg-red-500/10 px-2 py-0.5 rounded text-red-400 font-medium flex items-center gap-1">
-                          <span>{zfsStats.failed}</span>
-                          <span>✗</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <Disc3 className="w-8 h-8 text-yellow-500/50 flex-shrink-0" />
-            </div>
-          </div>
+                  </span>
+                ))}
+              </span>
+            }
+          />
         </div>
       )}
 
       {/* Loading state */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="animate-spin text-theme-primary" size={32} />
+        <div className="space-y-4">
+          {/* Stat cards skeleton */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {[...Array(5)].map((_, i) => (
+              <div
+                key={i}
+                className="bg-theme-card border border-theme rounded-lg p-4"
+              >
+                <div className="animate-pulse space-y-2">
+                  <div className="h-3 bg-theme-hover rounded w-2/3" />
+                  <div className="h-7 bg-theme-hover rounded w-1/3" />
+                </div>
+              </div>
+            ))}
+          </div>
+          {/* Storage cards skeleton */}
+          {[...Array(2)].map((_, i) => (
+            <div
+              key={i}
+              className="bg-theme-card border border-theme rounded-xl p-5"
+            >
+              <div className="animate-pulse space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-theme-hover rounded-lg" />
+                  <div className="space-y-2 flex-1">
+                    <div className="h-4 bg-theme-hover rounded w-1/4" />
+                    <div className="h-3 bg-theme-hover rounded w-1/3" />
+                  </div>
+                </div>
+                <div className="h-48 bg-theme-hover rounded-lg" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : servicesWithStorage.length === 0 ? (
         /* Empty state when no storage agents are installed/configured */
@@ -971,60 +1003,52 @@ const Storage = () => {
       ) : (
         <div className="space-y-6">
           {/* UnionFS Storage Section */}
-          {unionfsServices.length > 0 && (
-            <div className="bg-theme-card rounded-xl border border-theme shadow-lg overflow-hidden">
-              <div className="bg-theme-primary/10 border-b border-theme px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <HardDrive className="w-5 h-5 text-theme-primary" />
-                  <h3 className="text-lg font-semibold text-theme-text">
-                    {t("storage.unionfsServers", "UnionFS Storage")}
-                  </h3>
-                  <span className="ml-2 px-2 py-0.5 bg-theme-primary/20 text-theme-primary text-xs font-medium rounded-full">
-                    {unionfsServices.length}
-                  </span>
-                </div>
+          {storageTab === "unionfs" &&
+            (unionfsServices.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4">
+                {unionfsServices.map((service) => (
+                  <StorageServiceCard
+                    key={service.id}
+                    service={service}
+                    t={t}
+                  />
+                ))}
               </div>
-              <div className="p-4 sm:p-6">
-                <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {unionfsServices.map((service) => (
-                    <StorageServiceCard
-                      key={service.id}
-                      service={service}
-                      t={t}
-                    />
-                  ))}
-                </div>
+            ) : (
+              <div className="bg-theme-card border border-theme rounded-xl p-8 text-center">
+                <HardDrive
+                  size={48}
+                  className="mx-auto mb-4 text-theme-text-muted opacity-30"
+                />
+                <p className="text-theme-text-muted">
+                  {t("storage.noUnionfs", "No UnionFS storage found")}
+                </p>
               </div>
-            </div>
-          )}
+            ))}
 
           {/* RAID/ZFS Storage Section */}
-          {raidZfsServices.length > 0 && (
-            <div className="bg-theme-card rounded-xl border border-theme shadow-lg overflow-hidden">
-              <div className="bg-theme-primary/10 border-b border-theme px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <Disc3 className="w-5 h-5 text-theme-primary" />
-                  <h3 className="text-lg font-semibold text-theme-text">
-                    {t("storage.raidZfsServers", "RAID & ZFS Arrays")}
-                  </h3>
-                  <span className="ml-2 px-2 py-0.5 bg-theme-primary/20 text-theme-primary text-xs font-medium rounded-full">
-                    {raidZfsServices.length}
-                  </span>
-                </div>
+          {storageTab === "raidzfs" &&
+            (raidZfsServices.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4">
+                {raidZfsServices.map((service) => (
+                  <StorageServiceCard
+                    key={service.id}
+                    service={service}
+                    t={t}
+                  />
+                ))}
               </div>
-              <div className="p-4 sm:p-6">
-                <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {raidZfsServices.map((service) => (
-                    <StorageServiceCard
-                      key={service.id}
-                      service={service}
-                      t={t}
-                    />
-                  ))}
-                </div>
+            ) : (
+              <div className="bg-theme-card border border-theme rounded-xl p-8 text-center">
+                <Disc3
+                  size={48}
+                  className="mx-auto mb-4 text-theme-text-muted opacity-30"
+                />
+                <p className="text-theme-text-muted">
+                  {t("storage.noRaidZfs", "No RAID/ZFS arrays found")}
+                </p>
               </div>
-            </div>
-          )}
+            ))}
         </div>
       )}
     </div>

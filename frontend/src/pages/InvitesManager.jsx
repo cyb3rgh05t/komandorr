@@ -6,6 +6,9 @@ import { useToast } from "../context/ToastContext";
 import { formatDateTime } from "../utils/dateUtils";
 import { useItemsPerPage } from "../utils/usePersistedState";
 import ConfirmDialog from "../components/ConfirmDialog";
+import InstanceTabs, { useInstanceTabs } from "../components/InstanceTabs";
+import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 import {
   Plus,
   Trash2,
@@ -22,6 +25,8 @@ import {
   Edit,
   Calendar,
   Server,
+  User,
+  Users,
   Repeat,
   Home,
   Radio,
@@ -52,20 +57,24 @@ const InvitesManager = () => {
   const toast = useToast();
   const queryClient = useQueryClient();
 
+  // Fetch Plex instances for tab selector (must be before queries that use effectiveTab)
+  const { data: instancesData } = useQuery({
+    queryKey: ["plex-instances"],
+    queryFn: () => api.get("/plex/instances"),
+    staleTime: 30000,
+    refetchInterval: 30000,
+  });
+  const { effectiveTab, setActiveTab, instances } =
+    useInstanceTabs(instancesData);
+
   // Use React Query for invites
   const { data: invites = [], isLoading: loading } = useQuery({
-    queryKey: ["invites"],
+    queryKey: ["invites", effectiveTab],
     queryFn: async () => {
-      const data = await api.get("/invites/");
-      console.log("Invites data:", data);
-      if (data && data.length > 0) {
-        console.log(
-          "First invite full object:",
-          JSON.stringify(data[0], null, 2),
-        );
-        console.log("First invite plex_server:", data[0].plex_server);
-        console.log("First invite keys:", Object.keys(data[0]));
-      }
+      const params = effectiveTab
+        ? `?instance_id=${encodeURIComponent(effectiveTab)}`
+        : "";
+      const data = await api.get(`/invites/${params}`);
       return data;
     },
     staleTime: 10000,
@@ -75,8 +84,13 @@ const InvitesManager = () => {
 
   // Use React Query for stats
   const { data: stats = null } = useQuery({
-    queryKey: ["inviteStats"],
-    queryFn: () => api.get("/invites/stats"),
+    queryKey: ["inviteStats", effectiveTab],
+    queryFn: () => {
+      const params = effectiveTab
+        ? `?instance_id=${encodeURIComponent(effectiveTab)}`
+        : "";
+      return api.get(`/invites/stats${params}`);
+    },
     staleTime: 3600000, // 1 hour
     refetchInterval: 3600000, // 1 hour
     placeholderData: (previousData) => previousData,
@@ -84,9 +98,15 @@ const InvitesManager = () => {
 
   // Use React Query for Plex config
   const { data: plexConfig } = useQuery({
-    queryKey: ["plexConfig"],
-    queryFn: () => api.get("/invites/plex/config"),
+    queryKey: ["plexConfig", effectiveTab],
+    queryFn: () => {
+      const params = effectiveTab
+        ? `?instance_id=${encodeURIComponent(effectiveTab)}`
+        : "";
+      return api.get(`/invites/plex/config${params}`);
+    },
     staleTime: 60000,
+    enabled: instances.length > 0 || !instancesData,
     placeholderData: (previousData) => previousData,
   });
 
@@ -95,14 +115,18 @@ const InvitesManager = () => {
 
   // Use React Query for Plex users count
   const { data: plexUsersData } = useQuery({
-    queryKey: ["plexUsersCount"],
+    queryKey: ["plexUsersCount", effectiveTab],
     queryFn: async () => {
-      const data = await api.get("/plex/users/count");
+      const params = effectiveTab
+        ? `?instance_id=${encodeURIComponent(effectiveTab)}`
+        : "";
+      const data = await api.get(`/plex/users/count${params}`);
       console.log("Plex users count response:", data);
       return data;
     },
     staleTime: 3600000, // 1 hour
     refetchInterval: 3600000, // 1 hour
+    enabled: instances.length > 0 || !instancesData,
     placeholderData: (previousData) => previousData,
   });
 
@@ -110,10 +134,16 @@ const InvitesManager = () => {
 
   // Use React Query for Plex live stats
   const { data: plexLiveStatsData } = useQuery({
-    queryKey: ["plexLiveStats"],
-    queryFn: () => api.get("/plex/stats/live"),
+    queryKey: ["plexLiveStats", effectiveTab],
+    queryFn: () => {
+      const params = effectiveTab
+        ? `?instance_id=${encodeURIComponent(effectiveTab)}`
+        : "";
+      return api.get(`/plex/stats/live${params}`);
+    },
     staleTime: 3600000, // 1 hour
     refetchInterval: 3600000, // 1 hour
+    enabled: instances.length > 0 || !instancesData,
     placeholderData: (previousData) => previousData,
   });
 
@@ -128,6 +158,7 @@ const InvitesManager = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [copiedCode, setCopiedCode] = useState(null);
   const isFetching = useIsFetching();
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const [filter, setFilter] = useState("all"); // all, active, expired, used-up, disabled
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -204,6 +235,7 @@ const InvitesManager = () => {
           createForm.libraries.length > 0
             ? createForm.libraries.join(",")
             : "all",
+        plex_instance_id: effectiveTab || null,
       };
 
       await api.post("/invites/", payload);
@@ -221,8 +253,8 @@ const InvitesManager = () => {
         libraries: [],
       });
 
-      queryClient.invalidateQueries(["invites"]);
-      queryClient.invalidateQueries(["inviteStats"]);
+      queryClient.invalidateQueries(["invites", effectiveTab]);
+      queryClient.invalidateQueries(["inviteStats", effectiveTab]);
       toast.success(t("invites.inviteCreated"));
     } catch (error) {
       console.error("Error creating invite:", error);
@@ -285,8 +317,8 @@ const InvitesManager = () => {
         expires_in_days: "",
       });
 
-      queryClient.invalidateQueries(["invites"]);
-      queryClient.invalidateQueries(["inviteStats"]);
+      queryClient.invalidateQueries(["invites", effectiveTab]);
+      queryClient.invalidateQueries(["inviteStats", effectiveTab]);
       toast.success(
         t("invites.inviteUpdated") || "Invite updated successfully",
       );
@@ -309,9 +341,9 @@ const InvitesManager = () => {
   const confirmDeleteInvite = async () => {
     try {
       await api.delete(`/invites/${confirmDialog.inviteId}`);
-      queryClient.invalidateQueries(["invites"]);
-      queryClient.invalidateQueries(["inviteStats"]);
-      queryClient.invalidateQueries(["plexLiveStats"]);
+      queryClient.invalidateQueries(["invites", effectiveTab]);
+      queryClient.invalidateQueries(["inviteStats", effectiveTab]);
+      queryClient.invalidateQueries(["plexLiveStats", effectiveTab]);
       toast.success(t("invites.inviteDeleted"));
     } catch (error) {
       console.error("Error deleting invite:", error);
@@ -422,373 +454,267 @@ const InvitesManager = () => {
 
   return (
     <div className="px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6">
-      {/* Header with Search & Buttons */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-        <div className="relative w-full sm:max-w-xs">
-          <Search
-            className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
-            size={18}
-          />
-          <input
-            type="text"
-            placeholder={t("invites.searchPlaceholder") || "Search invites..."}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-theme-card border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
-          />
-        </div>
+      <PageHeader
+        icon={Mail}
+        title={t("nav.invites", "Invites")}
+        actions={
+          <>
+            <button
+              onClick={async () => {
+                setManualRefreshing(true);
+                try {
+                  await Promise.all([
+                    queryClient.refetchQueries(["invites", effectiveTab]),
+                    queryClient.refetchQueries(["inviteStats", effectiveTab]),
+                    queryClient.refetchQueries([
+                      "plexUsersCount",
+                      effectiveTab,
+                    ]),
+                  ]);
+                  toast.success(t("invites.refreshed"));
+                } finally {
+                  setManualRefreshing(false);
+                }
+              }}
+              disabled={manualRefreshing}
+              className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <RefreshCw
+                size={16}
+                className={`text-theme-primary transition-transform duration-500 ${
+                  manualRefreshing ? "animate-spin" : ""
+                }`}
+              />
+              <span className="text-xs sm:text-sm">
+                {manualRefreshing
+                  ? t("common.refreshing", "Refreshing")
+                  : t("common.refresh")}
+              </span>
+            </button>
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm"
+            >
+              <Plus size={16} className="text-theme-primary" />
+              <span className="text-xs sm:text-sm">
+                {t("invites.createInvite")}
+              </span>
+            </button>
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
+                size={18}
+              />
+              <input
+                type="text"
+                placeholder={
+                  t("invites.searchPlaceholder") || "Search invites..."
+                }
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-theme-card border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
+              />
+            </div>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <button
-            onClick={async () => {
-              await Promise.all([
-                queryClient.refetchQueries(["invites"]),
-                queryClient.refetchQueries(["inviteStats"]),
-                queryClient.refetchQueries(["plexUsersCount"]),
-              ]);
-              toast.success(t("invites.refreshed"));
-            }}
-            disabled={isFetching}
-            className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex-1 sm:flex-initial"
-          >
-            <RefreshCw
-              size={16}
-              className={`text-theme-primary transition-transform duration-500 ${
-                isFetching ? "animate-spin" : ""
-              }`}
-            />
-            <span className="text-xs sm:text-sm">
-              {isFetching
-                ? t("common.refreshing", "Refreshing")
-                : t("common.refresh")}
-            </span>
-          </button>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm"
-          >
-            <Plus size={16} className="text-theme-primary" />
-            <span className="text-xs sm:text-sm">
-              {t("invites.createInvite")}
-            </span>
-          </button>
-        </div>
-      </div>
+      {/* Instance Tabs */}
+      <InstanceTabs
+        instances={instances}
+        activeTab={effectiveTab}
+        setActiveTab={setActiveTab}
+      />
 
       {/* Stats Cards */}
       {stats && (
         <div className="space-y-3">
           {/* Invite Stats Row */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-            <div
+            <StatCard
+              label={t("invites.stats.totalInvites")}
+              value={stats.total_invites || 0}
+              icon={Mail}
+              valueClass="text-theme-text"
               onClick={() => setFilter("all")}
-              className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all cursor-pointer hover:border-theme-primary hover:bg-theme-primary/10"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Mail className="w-3 h-3 text-theme-primary" />
-                    {t("invites.stats.totalInvites")}
-                  </p>
-                  <p className="text-2xl font-bold text-theme-text mt-1">
-                    {stats.total_invites || 0}
-                  </p>
-                </div>
-                <Mail className="w-8 h-8 text-theme-primary" />
-              </div>
-            </div>
+            />
 
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-purple-500/50 hover:bg-purple-500/10">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <svg
-                      className="w-3 h-3 text-purple-500"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                      />
-                    </svg>
-                    {t("invites.stats.plexUsers")}
-                  </p>
-                  <p className="text-2xl font-bold text-purple-500 mt-1">
-                    {plexUsersCount}
-                  </p>
-                </div>
-                <svg
-                  className="w-8 h-8 text-purple-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                  />
-                </svg>
-              </div>
-            </div>
+            <StatCard
+              label={t("invites.stats.plexUsers")}
+              value={plexUsersCount}
+              icon={User}
+              color="purple-500"
+            />
 
-            <div
+            <StatCard
+              label={
+                <>
+                  {t("invites.stats.activeInvites")}
+                  {invites.filter(
+                    (inv) =>
+                      inv.users &&
+                      inv.users.length > 0 &&
+                      !inv.is_expired &&
+                      !inv.is_exhausted &&
+                      inv.is_active,
+                  ).length > 0 && (
+                    <span className="normal-case ml-1">
+                      (
+                      {
+                        invites.filter(
+                          (inv) =>
+                            inv.users &&
+                            inv.users.length > 0 &&
+                            !inv.is_expired &&
+                            !inv.is_exhausted &&
+                            inv.is_active,
+                        ).length
+                      }{" "}
+                      redeemed)
+                    </span>
+                  )}
+                </>
+              }
+              value={stats.active_invites || 0}
+              icon={Check}
+              color="green-500"
+              active={filter === "active"}
               onClick={() => setFilter("active")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all cursor-pointer hover:bg-green-500/10 ${
-                filter === "active"
-                  ? "border-green-500 ring-1 ring-green-500/20"
-                  : "border-theme hover:border-green-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Check className="w-3 h-3 text-green-500" />
-                    {t("invites.stats.activeInvites")}
-                  </p>
-                  <div className="flex items-baseline gap-2 mt-1">
-                    <p className="text-2xl font-bold text-green-500">
-                      {stats.active_invites || 0}
-                    </p>
-                    {invites.filter(
-                      (inv) =>
-                        inv.users &&
-                        inv.users.length > 0 &&
-                        !inv.is_expired &&
-                        !inv.is_exhausted &&
-                        inv.is_active,
-                    ).length > 0 && (
-                      <p className="text-sm text-theme-text-muted">
-                        (
-                        {
-                          invites.filter(
-                            (inv) =>
-                              inv.users &&
-                              inv.users.length > 0 &&
-                              !inv.is_expired &&
-                              !inv.is_exhausted &&
-                              inv.is_active,
-                          ).length
-                        }{" "}
-                        redeemed)
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <Check className="w-8 h-8 text-green-500" />
-              </div>
-            </div>
+            />
 
-            <div
+            <StatCard
+              label={t("invites.stats.redeemed")}
+              value={
+                invites.filter((inv) => inv.users && inv.users.length > 0)
+                  .length
+              }
+              icon={Users}
+              color="blue-500"
+              active={filter === "redeemed"}
               onClick={() => setFilter("redeemed")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all cursor-pointer hover:bg-blue-500/10 ${
-                filter === "redeemed"
-                  ? "border-blue-500 ring-1 ring-blue-500/20"
-                  : "border-theme hover:border-blue-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <svg
-                      className="w-3 h-3 text-blue-500"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-                      />
-                    </svg>
-                    {t("invites.stats.redeemed")}
-                  </p>
-                  <p className="text-2xl font-bold text-blue-500 mt-1">
-                    {
-                      invites.filter((inv) => inv.users && inv.users.length > 0)
-                        .length
-                    }
-                  </p>
-                </div>
-                <svg
-                  className="w-8 h-8 text-blue-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-                  />
-                </svg>
-              </div>
-            </div>
+            />
 
-            <div
+            <StatCard
+              label={t("invites.stats.usedUp")}
+              value={stats.used_up_invites || 0}
+              icon={X}
+              color="orange-500"
+              active={filter === "used-up"}
               onClick={() => setFilter("used-up")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all cursor-pointer hover:bg-orange-500/10 ${
-                filter === "used-up"
-                  ? "border-orange-500 ring-1 ring-orange-500/20"
-                  : "border-theme hover:border-orange-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <X className="w-3 h-3 text-orange-500" />
-                    {t("invites.stats.usedUp")}
-                  </p>
-                  <p className="text-2xl font-bold text-orange-500 mt-1">
-                    {stats.used_up_invites || 0}
-                  </p>
-                </div>
-                <X className="w-8 h-8 text-orange-500" />
-              </div>
-            </div>
+            />
 
-            <div
+            <StatCard
+              label={t("invites.stats.expired")}
+              value={invites.filter((inv) => inv.is_expired).length}
+              icon={Clock}
+              color="red-500"
+              active={filter === "expired"}
               onClick={() => setFilter("expired")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all cursor-pointer hover:bg-red-500/10 ${
-                filter === "expired"
-                  ? "border-red-500 ring-1 ring-red-500/20"
-                  : "border-theme hover:border-red-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-red-500" />
-                    {t("invites.stats.expired")}
-                  </p>
-                  <p className="text-2xl font-bold text-red-500 mt-1">
-                    {invites.filter((inv) => inv.is_expired).length}
-                  </p>
-                </div>
-                <Clock className="w-8 h-8 text-red-500" />
-              </div>
-            </div>
+            />
           </div>
         </div>
       )}
 
       {/* Filter Tabs */}
-      <div className="bg-theme-card border border-theme rounded-lg p-2 overflow-x-auto">
-        <div className="flex gap-2 min-w-max">
-          <button
-            onClick={() => setFilter("all")}
-            className={`px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
-              filter === "all"
-                ? "bg-theme-primary text-black shadow-md"
-                : "bg-theme-hover/50 text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
+      <div className="inline-flex items-center bg-theme-card border border-theme rounded-xl p-1 gap-0.5 overflow-x-auto">
+        <button
+          onClick={() => setFilter("all")}
+          className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+            filter === "all"
+              ? "bg-theme-primary text-black shadow-md shadow-theme-primary/25"
+              : "text-theme-text-muted hover:text-theme-text hover:bg-theme-hover/60"
+          }`}
+        >
+          {t("invites.filter.all")}
+          <span
+            className={`ml-2 text-xs ${
+              filter === "all" ? "text-black/70" : "text-theme-text-muted"
             }`}
           >
-            {t("invites.filter.all")}
-            <span
-              className={`ml-2 text-xs ${
-                filter === "all" ? "text-black/70" : "text-theme-text-muted"
-              }`}
-            >
-              ({invites.length})
-            </span>
-          </button>
-          <button
-            onClick={() => setFilter("active")}
-            className={`px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
-              filter === "active"
-                ? "bg-theme-primary text-black shadow-md"
-                : "bg-theme-hover/50 text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
+            ({invites.length})
+          </span>
+        </button>
+        <button
+          onClick={() => setFilter("active")}
+          className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+            filter === "active"
+              ? "bg-theme-primary text-black shadow-md shadow-theme-primary/25"
+              : "text-theme-text-muted hover:text-theme-text hover:bg-theme-hover/60"
+          }`}
+        >
+          {t("invites.filter.active")}
+          <span
+            className={`ml-2 text-xs ${
+              filter === "active" ? "text-black/70" : "text-theme-text-muted"
             }`}
           >
-            {t("invites.filter.active")}
-            <span
-              className={`ml-2 text-xs ${
-                filter === "active" ? "text-black/70" : "text-theme-text-muted"
-              }`}
-            >
-              (
-              {
-                invites.filter(
-                  (inv) =>
-                    !inv.is_expired && !inv.is_exhausted && inv.is_active,
-                ).length
-              }
-              )
-            </span>
-          </button>
-          <button
-            onClick={() => setFilter("redeemed")}
-            className={`px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
-              filter === "redeemed"
-                ? "bg-theme-primary text-black shadow-md"
-                : "bg-theme-hover/50 text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
+            (
+            {
+              invites.filter(
+                (inv) => !inv.is_expired && !inv.is_exhausted && inv.is_active,
+              ).length
+            }
+            )
+          </span>
+        </button>
+        <button
+          onClick={() => setFilter("redeemed")}
+          className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+            filter === "redeemed"
+              ? "bg-theme-primary text-black shadow-md shadow-theme-primary/25"
+              : "text-theme-text-muted hover:text-theme-text hover:bg-theme-hover/60"
+          }`}
+        >
+          {t("invites.filter.redeemed")}
+          <span
+            className={`ml-2 text-xs ${
+              filter === "redeemed" ? "text-black/70" : "text-theme-text-muted"
             }`}
           >
-            {t("invites.filter.redeemed")}
-            <span
-              className={`ml-2 text-xs ${
-                filter === "redeemed"
-                  ? "text-black/70"
-                  : "text-theme-text-muted"
-              }`}
-            >
-              (
-              {
-                invites.filter((inv) => inv.users && inv.users.length > 0)
-                  .length
-              }
-              )
-            </span>
-          </button>
-          <button
-            onClick={() => setFilter("expired")}
-            className={`px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
-              filter === "expired"
-                ? "bg-theme-primary text-black shadow-md"
-                : "bg-theme-hover/50 text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
+            ({invites.filter((inv) => inv.users && inv.users.length > 0).length}
+            )
+          </span>
+        </button>
+        <button
+          onClick={() => setFilter("expired")}
+          className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+            filter === "expired"
+              ? "bg-theme-primary text-black shadow-md shadow-theme-primary/25"
+              : "text-theme-text-muted hover:text-theme-text hover:bg-theme-hover/60"
+          }`}
+        >
+          {t("invites.filter.expired")}
+          <span
+            className={`ml-2 text-xs ${
+              filter === "expired" ? "text-black/70" : "text-theme-text-muted"
             }`}
           >
-            {t("invites.filter.expired")}
-            <span
-              className={`ml-2 text-xs ${
-                filter === "expired" ? "text-black/70" : "text-theme-text-muted"
-              }`}
-            >
-              ({invites.filter((inv) => inv.is_expired).length})
-            </span>
-          </button>
-          <button
-            onClick={() => setFilter("used-up")}
-            className={`px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
-              filter === "used-up"
-                ? "bg-theme-primary text-black shadow-md"
-                : "bg-theme-hover/50 text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
+            ({invites.filter((inv) => inv.is_expired).length})
+          </span>
+        </button>
+        <button
+          onClick={() => setFilter("used-up")}
+          className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+            filter === "used-up"
+              ? "bg-theme-primary text-black shadow-md shadow-theme-primary/25"
+              : "text-theme-text-muted hover:text-theme-text hover:bg-theme-hover/60"
+          }`}
+        >
+          {t("invites.filter.usedUp")}
+          <span
+            className={`ml-2 text-xs ${
+              filter === "used-up" ? "text-black/70" : "text-theme-text-muted"
             }`}
           >
-            {t("invites.filter.usedUp")}
-            <span
-              className={`ml-2 text-xs ${
-                filter === "used-up" ? "text-black/70" : "text-theme-text-muted"
-              }`}
-            >
-              ({invites.filter((inv) => inv.is_exhausted).length})
-            </span>
-          </button>
-        </div>
+            ({invites.filter((inv) => inv.is_exhausted).length})
+          </span>
+        </button>
       </div>
 
       {/* Invites Table */}
       <div className="bg-theme-card border border-theme rounded-xl shadow-lg overflow-hidden">
         {/* Header for Invites */}
-        <div className="bg-theme-primary/10 border-b border-theme px-4 py-3">
+        <div className="bg-theme-primary/10 px-4 py-3">
           <div className="flex items-center gap-2">
             <Mail className="w-5 h-5 text-theme-primary" />
             <h3 className="text-base font-semibold text-theme-text">
@@ -802,33 +728,51 @@ const InvitesManager = () => {
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="bg-theme-primary-80 border-b border-theme-primary">
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("invites.fields.code") || "Code"}
+              <tr className="border-b border-theme-primary">
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("invites.fields.code") || "Code"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("invites.fields.status") || "Status"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("invites.fields.status") || "Status"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("invites.fields.usage") || "Usage"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("invites.fields.usage") || "Usage"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("invites.fields.expires") || "Expires"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("invites.fields.expires") || "Expires"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("invites.fields.libraries") || "Libraries"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("invites.fields.libraries") || "Libraries"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("invites.fields.server") || "Server"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("invites.fields.server") || "Server"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("invites.fields.permissions") || "Permissions"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("invites.fields.permissions") || "Permissions"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("invites.fields.redeemedBy") || "Redeemed By"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("invites.fields.redeemedBy") || "Redeemed By"}
+                  </span>
                 </th>
-                <th className="text-right py-3 px-4 text-sm font-semibold text-black">
-                  {t("invites.fields.actions") || "Actions"}
+                <th className="text-right py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("invites.fields.actions") || "Actions"}
+                  </span>
                 </th>
               </tr>
             </thead>
@@ -1442,7 +1386,7 @@ const InvitesManager = () => {
                       })
                     }
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-theme-bg ${
-                      createForm.allow_sync ? "bg-green-500" : "bg-gray-600"
+                      createForm.allow_sync ? "bg-theme-primary" : "bg-gray-600"
                     }`}
                   >
                     <span
@@ -1473,7 +1417,7 @@ const InvitesManager = () => {
                       })
                     }
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-theme-bg ${
-                      createForm.allow_channels ? "bg-green-500" : "bg-gray-600"
+                      createForm.allow_channels ? "bg-theme-primary" : "bg-gray-600"
                     }`}
                   >
                     <span
@@ -1504,7 +1448,7 @@ const InvitesManager = () => {
                       })
                     }
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-theme-bg ${
-                      createForm.plex_home ? "bg-green-500" : "bg-gray-600"
+                      createForm.plex_home ? "bg-theme-primary" : "bg-gray-600"
                     }`}
                   >
                     <span
@@ -1542,7 +1486,7 @@ const InvitesManager = () => {
                     }}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-theme-bg ${
                       createForm.libraries.length === 0
-                        ? "bg-green-500"
+                        ? "bg-theme-primary"
                         : "bg-gray-600"
                     }`}
                   >
@@ -1633,7 +1577,7 @@ const InvitesManager = () => {
                                 });
                               }}
                               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-theme-bg flex-shrink-0 ${
-                                isSelected ? "bg-green-500" : "bg-gray-600"
+                                isSelected ? "bg-theme-primary" : "bg-gray-600"
                               }`}
                             >
                               <span

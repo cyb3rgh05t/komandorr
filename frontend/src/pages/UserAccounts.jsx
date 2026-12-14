@@ -7,8 +7,13 @@ import { useToast } from "../context/ToastContext";
 import { formatDateTime } from "../utils/dateUtils";
 import { useItemsPerPage } from "../utils/usePersistedState";
 import ConfirmDialog from "../components/ConfirmDialog";
+import InstanceTabs, { useInstanceTabs } from "../components/InstanceTabs";
+import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 import {
   Users,
+  Server,
+  List,
   Trash2,
   Check,
   Mail,
@@ -96,11 +101,24 @@ const UserAccounts = () => {
   const toast = useToast();
   const queryClient = useQueryClient();
 
+  // Fetch Plex instances for tab selector (must be before queries that use effectiveTab)
+  const { data: instancesData } = useQuery({
+    queryKey: ["plex-instances"],
+    queryFn: () => api.get("/plex/instances"),
+    staleTime: 30000,
+    refetchInterval: 30000,
+  });
+  const { effectiveTab, setActiveTab, instances } =
+    useInstanceTabs(instancesData);
+
   // Use React Query for invites to get users
   const { data: invites = [], isLoading: loading } = useQuery({
-    queryKey: ["invites"],
+    queryKey: ["invites", effectiveTab],
     queryFn: async () => {
-      const data = await api.get("/invites/");
+      const params = effectiveTab
+        ? `?instance_id=${encodeURIComponent(effectiveTab)}`
+        : "";
+      const data = await api.get(`/invites/${params}`);
       return data || [];
     },
     staleTime: 600000, // 10 minutes
@@ -110,9 +128,15 @@ const UserAccounts = () => {
 
   // Use React Query for Plex config (contains libraries)
   const { data: plexConfig } = useQuery({
-    queryKey: ["plexConfig"],
-    queryFn: () => api.get("/invites/plex/config"),
+    queryKey: ["plexConfig", effectiveTab],
+    queryFn: () => {
+      const params = effectiveTab
+        ? `?instance_id=${encodeURIComponent(effectiveTab)}`
+        : "";
+      return api.get(`/invites/plex/config${params}`);
+    },
     staleTime: 60000,
+    enabled: instances.length > 0 || !instancesData,
     placeholderData: (previousData) => previousData,
   });
 
@@ -120,22 +144,32 @@ const UserAccounts = () => {
 
   // Use React Query for Plex live stats
   const { data: plexLiveStatsData } = useQuery({
-    queryKey: ["plexLiveStats"],
-    queryFn: () => api.get("/plex/stats/live"),
+    queryKey: ["plexLiveStats", effectiveTab],
+    queryFn: () => {
+      const params = effectiveTab
+        ? `?instance_id=${encodeURIComponent(effectiveTab)}`
+        : "";
+      return api.get(`/plex/stats/live${params}`);
+    },
     staleTime: 60000,
     refetchInterval: 60000,
+    enabled: instances.length > 0 || !instancesData,
     placeholderData: (previousData) => previousData,
   });
 
   // Use React Query for Plex users count
   const { data: plexUsersData } = useQuery({
-    queryKey: ["plexUsersCount"],
+    queryKey: ["plexUsersCount", effectiveTab],
     queryFn: async () => {
-      const data = await api.get("/plex/users/count");
+      const params = effectiveTab
+        ? `?instance_id=${encodeURIComponent(effectiveTab)}`
+        : "";
+      const data = await api.get(`/plex/users/count${params}`);
       return data;
     },
     staleTime: 10000,
     refetchInterval: 10000,
+    enabled: instances.length > 0 || !instancesData,
     placeholderData: (previousData) => previousData,
   });
 
@@ -169,6 +203,7 @@ const UserAccounts = () => {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const [itemsPerPage, setItemsPerPage] = useItemsPerPage("userAccounts");
   const [confirmDialog, setConfirmDialog] = useState({
     isOpen: false,
@@ -433,8 +468,8 @@ const UserAccounts = () => {
         `/invites/users/${editModal.user.id}/expiration`,
         updateData,
       );
-      queryClient.invalidateQueries(["invites"]);
-      queryClient.invalidateQueries(["inviteStats"]);
+      queryClient.invalidateQueries(["invites", effectiveTab]);
+      queryClient.invalidateQueries(["inviteStats", effectiveTab]);
       toast.success(t("userAccounts.userUpdated"));
       setEditModal({
         isOpen: false,
@@ -452,9 +487,9 @@ const UserAccounts = () => {
   const confirmDeleteUser = async () => {
     try {
       await api.delete(`/invites/users/${confirmDialog.userId}`);
-      queryClient.invalidateQueries(["invites"]);
-      queryClient.invalidateQueries(["inviteStats"]);
-      queryClient.invalidateQueries(["plexLiveStats"]);
+      queryClient.invalidateQueries(["invites", effectiveTab]);
+      queryClient.invalidateQueries(["inviteStats", effectiveTab]);
+      queryClient.invalidateQueries(["plexLiveStats", effectiveTab]);
       toast.success(t("userAccounts.userDeleted"));
     } catch (error) {
       console.error("Error deleting user:", error);
@@ -464,9 +499,9 @@ const UserAccounts = () => {
 
   const handleRefresh = async () => {
     await Promise.all([
-      queryClient.refetchQueries(["invites"]),
-      queryClient.refetchQueries(["plexConfig"]),
-      queryClient.refetchQueries(["plexLiveStats"]),
+      queryClient.refetchQueries(["invites", effectiveTab]),
+      queryClient.refetchQueries(["plexConfig", effectiveTab]),
+      queryClient.refetchQueries(["plexLiveStats", effectiveTab]),
     ]);
     toast.success(t("userAccounts.refreshed") || "Refreshed");
   };
@@ -477,8 +512,8 @@ const UserAccounts = () => {
 
     try {
       await api.post(`/invites/users/${user.id}/refresh`);
-      queryClient.invalidateQueries(["invites"]);
-      queryClient.invalidateQueries(["inviteStats"]);
+      queryClient.invalidateQueries(["invites", effectiveTab]);
+      queryClient.invalidateQueries(["inviteStats", effectiveTab]);
       toast.success(
         t("userAccounts.userRefreshed") ||
           `Updated info for ${user.username || user.email}`,
@@ -524,294 +559,161 @@ const UserAccounts = () => {
       )}
 
       {/* Header with Search & Refresh */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-        <div className="relative w-full sm:max-w-xs">
-          <Search
-            className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
-            size={18}
-          />
-          <input
-            type="text"
-            placeholder={
-              t("userAccounts.searchPlaceholder") || "Search users..."
-            }
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-theme-card border border-theme rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
-          />
-        </div>
+      <PageHeader
+        icon={Users}
+        title={t("nav.userAccounts", "User Accounts")}
+        actions={
+          <>
+            <button
+              onClick={async () => {
+                setManualRefreshing(true);
+                try {
+                  await handleRefresh();
+                } finally {
+                  setManualRefreshing(false);
+                }
+              }}
+              disabled={loading || manualRefreshing}
+              className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <RefreshCw
+                size={16}
+                className={`text-theme-primary transition-transform duration-500 ${
+                  manualRefreshing ? "animate-spin" : ""
+                }`}
+              />
+              <span className="text-xs sm:text-sm">
+                {manualRefreshing
+                  ? t("common.refreshing", "Refreshing")
+                  : t("common.refresh")}
+              </span>
+            </button>
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
+                size={18}
+              />
+              <input
+                type="text"
+                placeholder={
+                  t("userAccounts.searchPlaceholder") || "Search users..."
+                }
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-theme-card border border-theme rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
+              />
+            </div>
+          </>
+        }
+      />
 
-        <button
-          onClick={handleRefresh}
-          disabled={loading || isFetching}
-          className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex-1 sm:flex-initial"
-        >
-          <RefreshCw
-            size={16}
-            className={`text-theme-primary transition-transform duration-500 ${
-              isFetching ? "animate-spin" : ""
-            }`}
-          />
-          <span className="text-xs sm:text-sm">
-            {isFetching
-              ? t("common.refreshing", "Refreshing")
-              : t("common.refresh")}
-          </span>
-        </button>
-      </div>
+      {/* Instance Tabs */}
+      <InstanceTabs
+        instances={instances}
+        activeTab={effectiveTab}
+        setActiveTab={setActiveTab}
+      />
 
       {/* Stats Cards */}
       {/* Row 1: 6 columns - Plex Server, Plex Users, Total Users, Redeemed Invites */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-3">
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <svg
-                  className="w-3 h-3 text-indigo-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"
-                  />
-                </svg>
-                {t("userAccounts.stats.plexServer")}
-              </p>
-              <p className="text-lg font-semibold text-indigo-500 mt-1 truncate">
-                {plexServerName}
-              </p>
-            </div>
-            <svg
-              className="w-8 h-8 text-indigo-500 flex-shrink-0"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"
-              />
-            </svg>
-          </div>
-        </div>
+        <StatCard
+          label={t("userAccounts.stats.plexServer")}
+          value={plexServerName}
+          icon={Server}
+          color="indigo-500"
+        />
 
         {/* Plex Users Card */}
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <svg
-                  className="w-3 h-3 text-purple-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                  />
-                </svg>
-                {t("invites.stats.plexUsers")}
-              </p>
-              <p className="text-2xl font-bold text-purple-500 mt-1">
-                {plexUsersCount}
-              </p>
-            </div>
-            <svg
-              className="w-8 h-8 text-purple-500"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-              />
-            </svg>
-          </div>
-        </div>
+        <StatCard
+          label={t("invites.stats.plexUsers")}
+          value={plexUsersCount}
+          icon={User}
+          color="purple-500"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Users className="w-3 h-3 text-blue-500" />
-                {t("userAccounts.stats.totalUsers")}
-              </p>
-              <p className="text-2xl font-bold text-blue-500 mt-1">
-                {allUsers.length}
-              </p>
-            </div>
-            <Users className="w-8 h-8 text-blue-500" />
-          </div>
-        </div>
+        <StatCard
+          label={t("userAccounts.stats.totalUsers")}
+          value={allUsers.length}
+          icon={Users}
+          color="blue-500"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Mail className="w-3 h-3 text-green-500" />
-                {t("userAccounts.stats.redeemedInvites")}
-              </p>
-              <p className="text-2xl font-bold text-green-500 mt-1">
-                {invites.filter((i) => i.users && i.users.length > 0).length}
-              </p>
-            </div>
-            <Mail className="w-8 h-8 text-green-500" />
-          </div>
-        </div>
+        <StatCard
+          label={t("userAccounts.stats.redeemedInvites")}
+          value={invites.filter((i) => i.users && i.users.length > 0).length}
+          icon={Mail}
+          color="green-500"
+        />
       </div>
 
       {/* Row 2: 3 columns - Movies, TV Shows, Episodes */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Film className="w-3 h-3 text-amber-500" />
-                {t("invites.stats.movies")}
-              </p>
-              <p className="text-2xl font-bold text-amber-500 mt-1">
-                {plexLiveStats.total_movies}
-              </p>
-            </div>
-            <Film className="w-8 h-8 text-amber-500" />
-          </div>
-        </div>
+        <StatCard
+          label={t("invites.stats.movies")}
+          value={plexLiveStats.total_movies}
+          icon={Film}
+          color="amber-500"
+          className="col-span-2 sm:col-span-1"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Tv className="w-3 h-3 text-indigo-500" />
-                {t("invites.stats.tvShows")}
-              </p>
-              <p className="text-2xl font-bold text-indigo-500 mt-1">
-                {plexLiveStats.total_tv_shows}
-              </p>
-            </div>
-            <Tv className="w-8 h-8 text-indigo-500" />
-          </div>
-        </div>
+        <StatCard
+          label={t("invites.stats.tvShows")}
+          value={plexLiveStats.total_tv_shows}
+          icon={Tv}
+          color="indigo-500"
+          className="col-span-2 sm:col-span-1"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <svg
-                  className="w-3 h-3 text-rose-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 6h16M4 10h16M4 14h16M4 18h16"
-                  />
-                </svg>
-                {t("invites.stats.episodes")}
-              </p>
-              <p className="text-2xl font-bold text-rose-500 mt-1">
-                {plexLiveStats.total_episodes}
-              </p>
-            </div>
-            <svg
-              className="w-8 h-8 text-rose-500"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 6h16M4 10h16M4 14h16M4 18h16"
-              />
-            </svg>
-          </div>
-        </div>
+        <StatCard
+          label={t("invites.stats.episodes")}
+          value={plexLiveStats.total_episodes}
+          icon={List}
+          color="pink-500"
+          className="col-span-2 sm:col-span-1"
+        />
       </div>
 
       {/* Row 3: 4 columns - Watch History Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all hover:border-theme-primary hover:bg-theme-primary/10 col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Eye className="w-3 h-3 text-theme-primary" />
-                {t("userHistory.totalViews", "Total Views")}
-              </p>
-              <p className="text-2xl font-bold text-theme-text mt-1">
-                {watchHistoryStats.totalViews}
-              </p>
-            </div>
-            <Eye className="w-8 h-8 text-theme-primary opacity-60" />
-          </div>
-        </div>
+        <StatCard
+          label={t("userHistory.totalViews", "Total Views")}
+          value={watchHistoryStats.totalViews}
+          icon={Eye}
+          color="theme-primary"
+          valueClass="text-theme-text"
+          className="col-span-2 sm:col-span-1"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all hover:border-blue-500/50 hover:bg-blue-500/10 col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Film className="w-3 h-3 text-blue-400" />
-                {t("userHistory.moviesWatched", "Movies Watched")}
-              </p>
-              <p className="text-2xl font-bold text-blue-400 mt-1">
-                {watchHistoryStats.totalMovies}
-              </p>
-            </div>
-            <Film className="w-8 h-8 text-blue-400 opacity-60" />
-          </div>
-        </div>
+        <StatCard
+          label={t("userHistory.moviesWatched", "Movies Watched")}
+          value={watchHistoryStats.totalMovies}
+          icon={Film}
+          color="blue-400"
+          className="col-span-2 sm:col-span-1"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all hover:border-purple-500/50 hover:bg-purple-500/10 col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Tv className="w-3 h-3 text-purple-400" />
-                {t("userHistory.episodesWatched", "Episodes Watched")}
-              </p>
-              <p className="text-2xl font-bold text-purple-400 mt-1">
-                {watchHistoryStats.totalEpisodes}
-              </p>
-            </div>
-            <Tv className="w-8 h-8 text-purple-400 opacity-60" />
-          </div>
-        </div>
+        <StatCard
+          label={t("userHistory.episodesWatched", "Episodes Watched")}
+          value={watchHistoryStats.totalEpisodes}
+          icon={Tv}
+          color="purple-400"
+          className="col-span-2 sm:col-span-1"
+        />
 
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-all hover:border-green-500/50 hover:bg-green-500/10 col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Clock className="w-3 h-3 text-green-400" />
-                {t("userHistory.watchTime", "Watch Time")}
-              </p>
-              <p className="text-2xl font-bold text-green-400 mt-1">
-                {formatWatchTime(watchHistoryStats.totalWatchTime)}
-              </p>
-            </div>
-            <Clock className="w-8 h-8 text-green-400 opacity-60" />
-          </div>
-        </div>
+        <StatCard
+          label={t("userHistory.watchTime", "Watch Time")}
+          value={formatWatchTime(watchHistoryStats.totalWatchTime)}
+          icon={Clock}
+          color="green-400"
+          className="col-span-2 sm:col-span-1"
+        />
       </div>
 
       {/* Users List */}
       <div className="bg-theme-card border border-theme rounded-xl shadow-lg overflow-hidden">
         {/* Header for Users */}
-        <div className="bg-theme-primary/10 border-b border-theme px-4 py-3">
+        <div className="bg-theme-primary/10 px-4 py-3">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-theme-primary" />
             <h3 className="text-base font-semibold text-theme-text">
@@ -825,36 +727,56 @@ const UserAccounts = () => {
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="bg-theme-primary-80 border-b border-theme-primary">
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("userAccounts.fields.user") || "User"}
+              <tr className="border-b border-theme-primary">
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("userAccounts.fields.user") || "User"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("userAccounts.fields.email") || "Email"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("userAccounts.fields.email") || "Email"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("userAccounts.fields.status") || "Status"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("userAccounts.fields.status") || "Status"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("userAccounts.fields.inviteCode") || "Invite Code"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("userAccounts.fields.inviteCode") || "Invite Code"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("userAccounts.fields.joined") || "Joined"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("userAccounts.fields.joined") || "Joined"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("userAccounts.fields.expires") || "Expires"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("userAccounts.fields.expires") || "Expires"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("userAccounts.fields.libraries") || "Libraries"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("userAccounts.fields.libraries") || "Libraries"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("userAccounts.fields.permissions") || "Permissions"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("userAccounts.fields.permissions") || "Permissions"}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                  {t("userAccounts.fields.watchTime") || "Watch Time"}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("userAccounts.fields.watchTime") || "Watch Time"}
+                  </span>
                 </th>
-                <th className="text-right py-3 px-4 text-sm font-semibold text-black">
-                  {t("userAccounts.fields.actions") || "Actions"}
+                <th className="text-right py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("userAccounts.fields.actions") || "Actions"}
+                  </span>
                 </th>
               </tr>
             </thead>
@@ -1478,62 +1400,33 @@ const UserAccounts = () => {
                 const stats = getUserStats(selectedUser);
                 return (
                   <>
-                    <div className="bg-theme-card border border-theme rounded-lg p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs text-theme-text-muted uppercase tracking-wider">
-                            {t("userHistory.stats.totalWatched") ||
-                              "Total Watched"}
-                          </p>
-                          <p className="text-3xl font-bold text-theme-text mt-2">
-                            {stats.totalWatched}
-                          </p>
-                        </div>
-                        <Eye className="text-theme-primary" size={32} />
-                      </div>
-                    </div>
-
-                    <div className="bg-theme-card border border-theme rounded-lg p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs text-theme-text-muted uppercase tracking-wider">
-                            {t("userHistory.stats.watchTime") || "Watch Time"}
-                          </p>
-                          <p className="text-3xl font-bold text-green-400 mt-2">
-                            {stats.totalHours}h {stats.totalMinutes}m
-                          </p>
-                        </div>
-                        <Clock className="text-green-400" size={32} />
-                      </div>
-                    </div>
-
-                    <div className="bg-theme-card border border-theme rounded-lg p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs text-theme-text-muted uppercase tracking-wider">
-                            {t("userHistory.stats.movies") || "Movies"}
-                          </p>
-                          <p className="text-3xl font-bold text-blue-400 mt-2">
-                            {stats.movies}
-                          </p>
-                        </div>
-                        <Film className="text-blue-400" size={32} />
-                      </div>
-                    </div>
-
-                    <div className="bg-theme-card border border-theme rounded-lg p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs text-theme-text-muted uppercase tracking-wider">
-                            {t("userHistory.stats.episodes") || "Episodes"}
-                          </p>
-                          <p className="text-3xl font-bold text-purple-400 mt-2">
-                            {stats.episodes}
-                          </p>
-                        </div>
-                        <Tv className="text-purple-400" size={32} />
-                      </div>
-                    </div>
+                    <StatCard
+                      label={
+                        t("userHistory.stats.totalWatched") || "Total Watched"
+                      }
+                      value={stats.totalWatched}
+                      icon={Eye}
+                      color="theme-primary"
+                      valueClass="text-theme-text"
+                    />
+                    <StatCard
+                      label={t("userHistory.stats.watchTime") || "Watch Time"}
+                      value={`${stats.totalHours}h ${stats.totalMinutes}m`}
+                      icon={Clock}
+                      color="green-400"
+                    />
+                    <StatCard
+                      label={t("userHistory.stats.movies") || "Movies"}
+                      value={stats.movies}
+                      icon={Film}
+                      color="blue-400"
+                    />
+                    <StatCard
+                      label={t("userHistory.stats.episodes") || "Episodes"}
+                      value={stats.episodes}
+                      icon={Tv}
+                      color="purple-400"
+                    />
                   </>
                 );
               })()}
@@ -1546,15 +1439,15 @@ const UserAccounts = () => {
                   <label className="block text-sm font-medium text-theme-text mb-2">
                     {t("userHistory.filters.timeRange") || "Time Range"}
                   </label>
-                  <div className="flex gap-2">
+                  <div className="inline-flex items-center bg-theme-card border border-theme rounded-xl p-1 gap-0.5">
                     {["all", "today", "week", "month"].map((filter) => (
                       <button
                         key={filter}
                         onClick={() => setTimeFilter(filter)}
-                        className={`px-3 py-2 rounded-lg text-sm font-semibold transition-all ${
+                        className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 ${
                           timeFilter === filter
-                            ? "bg-theme-primary text-black shadow-md"
-                            : "bg-theme-hover/50 text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
+                            ? "bg-theme-primary text-black shadow-md shadow-theme-primary/25"
+                            : "text-theme-text-muted hover:text-theme-text hover:bg-theme-hover/60"
                         }`}
                       >
                         {t(`userHistory.filters.${filter}`) ||
@@ -1568,15 +1461,15 @@ const UserAccounts = () => {
                   <label className="block text-sm font-medium text-theme-text mb-2">
                     {t("userHistory.filters.mediaType") || "Media Type"}
                   </label>
-                  <div className="flex gap-2">
+                  <div className="inline-flex items-center bg-theme-card border border-theme rounded-xl p-1 gap-0.5">
                     {["all", "movie", "episode"].map((filter) => (
                       <button
                         key={filter}
                         onClick={() => setTypeFilter(filter)}
-                        className={`px-3 py-2 rounded-lg text-sm font-semibold transition-all ${
+                        className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 ${
                           typeFilter === filter
-                            ? "bg-theme-primary text-black shadow-md"
-                            : "bg-theme-hover/50 text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
+                            ? "bg-theme-primary text-black shadow-md shadow-theme-primary/25"
+                            : "text-theme-text-muted hover:text-theme-text hover:bg-theme-hover/60"
                         }`}
                       >
                         {t(`userHistory.filters.${filter}`) ||

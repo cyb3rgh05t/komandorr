@@ -1,7 +1,6 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider } from "./context/ToastContext";
 import Layout from "./components/layout/Layout";
 import Dashboard from "./pages/Dashboard";
@@ -10,6 +9,7 @@ import Monitor from "./pages/Monitor";
 import Traffic from "./pages/Traffic";
 import Storage from "./pages/Storage";
 import VODStreams from "./pages/VODStreams";
+import VODStreamsHistory from "./pages/VODStreamsHistory";
 import PlexActivity from "./pages/PlexActivity";
 import VODPortal from "./pages/VODPortal";
 import Settings from "./pages/Settings";
@@ -21,9 +21,9 @@ import UserAccounts from "./pages/UserAccounts";
 import Uploader from "./pages/Uploader";
 import ArrActivity from "./pages/ArrActivity";
 import VpnProxy from "./pages/VpnProxy";
-import VpnProxyMonitor from "./pages/VpnProxyMonitor";
 import Posterizarr from "./pages/Posterizarr";
-import ExternalApps from "./pages/ExternalApps";
+import NfsMount from "./pages/NfsMount";
+import Autoscan from "./pages/Autoscan";
 import LoadingScreen from "./components/LoadingScreen";
 import LoginScreen from "./components/LoginScreen";
 import "./i18n";
@@ -32,11 +32,24 @@ import "./i18n";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 0, // Always consider data stale (rely on page-specific settings)
-      gcTime: 300000, // Keep unused data in cache for 5 minutes (renamed from cacheTime)
-      refetchOnWindowFocus: false, // Don't refetch on window focus
-      refetchOnMount: false, // Don't refetch on mount if we have data
-      retry: 1, // Retry failed requests once
+      // Daten gelten 10s als "fresh" → Navigationen zwischen Seiten zeigen sofort gecachten Stand,
+      // kein Refetch wenn der gleiche Key in mehreren Komponenten parallel angefragt wird.
+      staleTime: 10_000,
+      // Cache 30 min lang behalten, auch wenn keine Komponente sie aktiv nutzt → instant beim Zurücknavigieren.
+      gcTime: 30 * 60_000,
+      // Beim Mount NICHT neu fetchen wenn Daten noch frisch sind (siehe staleTime).
+      refetchOnMount: true,
+      // Beim Tab-Focus refetchen NUR wenn die Daten stale sind → fühlt sich live an, kein Burst.
+      refetchOnWindowFocus: true,
+      // Polling läuft auch im Hintergrund weiter → Dashboard ist beim Zurückkehren sofort aktuell.
+      refetchIntervalInBackground: true,
+      // Während eines Refetches die alten Daten weiter anzeigen statt Spinner zu zeigen.
+      placeholderData: (previousData) => previousData,
+      retry: (failureCount, error) => {
+        // Never retry 401 unauthorized errors
+        if (error?.status === 401) return false;
+        return failureCount < 1;
+      },
       networkMode: "online", // Only fetch when online
     },
   },
@@ -111,6 +124,18 @@ function App() {
     return () => clearTimeout(minLoadingTime);
   }, []);
 
+  // Listen for 401 events from API client to reset auth state
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setIsAuthenticated(false);
+      setAuthCredentials(null);
+      queryClient.clear();
+    };
+    window.addEventListener("auth:unauthorized", handleUnauthorized);
+    return () =>
+      window.removeEventListener("auth:unauthorized", handleUnauthorized);
+  }, []);
+
   // Only hide loading screen when auth check is done AND minimum time has passed
   useEffect(() => {
     if (appReady) {
@@ -130,9 +155,7 @@ function App() {
   if (isLoading) {
     return (
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <LoadingScreen />
-        </ThemeProvider>
+        <LoadingScreen />
       </QueryClientProvider>
     );
   }
@@ -140,58 +163,55 @@ function App() {
   if (authEnabled && !isAuthenticated) {
     return (
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <LoginScreen onLoginSuccess={handleLoginSuccess} />
-        </ThemeProvider>
+        <LoginScreen onLoginSuccess={handleLoginSuccess} />
       </QueryClientProvider>
     );
   }
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <ToastProvider>
-          <BrowserRouter>
-            <Routes>
-              {/* Public invite redemption pages (no layout) */}
-              <Route path="/invite/:code" element={<InviteRedemption />} />
-              <Route path="/redeem" element={<InviteRedeem />} />
+      <ToastProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Public invite redemption pages (no layout) */}
+            <Route path="/invite/:code" element={<InviteRedemption />} />
+            <Route path="/redeem" element={<InviteRedeem />} />
 
-              {/* Protected routes with layout */}
-              <Route
-                path="*"
-                element={
-                  <Layout>
-                    <Routes>
-                      <Route path="/" element={<Dashboard />} />
-                      <Route path="/services" element={<Services />} />
-                      <Route path="/monitor" element={<Monitor />} />
-                      <Route path="/traffic" element={<Traffic />} />
-                      <Route path="/storage" element={<Storage />} />
-                      <Route path="/vod-streams" element={<VODStreams />} />
-                      <Route path="/vod-activity" element={<PlexActivity />} />
-                      <Route path="/vod-portal" element={<VODPortal />} />
-                      <Route path="/invites" element={<InvitesManager />} />
-                      <Route path="/user-accounts" element={<UserAccounts />} />
-                      <Route path="/uploader" element={<Uploader />} />
-                      <Route path="/arr-activity" element={<ArrActivity />} />
-                      <Route path="/vpn-proxy" element={<VpnProxy />} />
-                      <Route
-                        path="/vpn-proxy-monitor"
-                        element={<VpnProxyMonitor />}
-                      />
-                      <Route path="/posterizarr" element={<Posterizarr />} />
-                      <Route path="/external-apps" element={<ExternalApps />} />
-                      <Route path="/settings" element={<Settings />} />
-                      <Route path="/about" element={<About />} />
-                    </Routes>
-                  </Layout>
-                }
-              />
-            </Routes>
-          </BrowserRouter>
-        </ToastProvider>
-      </ThemeProvider>
+            {/* Protected routes with layout */}
+            <Route
+              path="*"
+              element={
+                <Layout>
+                  <Routes>
+                    <Route path="/" element={<Dashboard />} />
+                    <Route path="/services" element={<Services />} />
+                    <Route path="/monitor" element={<Monitor />} />
+                    <Route path="/traffic" element={<Monitor />} />
+                    <Route path="/storage" element={<Storage />} />
+                    <Route path="/vod-streams" element={<VODStreams />} />
+                    <Route
+                      path="/vod-streams-history"
+                      element={<VODStreamsHistory />}
+                    />
+                    <Route path="/vod-activity" element={<PlexActivity />} />
+                    <Route path="/vod-portal" element={<VODPortal />} />
+                    <Route path="/invites" element={<InvitesManager />} />
+                    <Route path="/user-accounts" element={<UserAccounts />} />
+                    <Route path="/uploader" element={<Uploader />} />
+                    <Route path="/arr-activity" element={<ArrActivity />} />
+                    <Route path="/vpn-proxy" element={<VpnProxy />} />
+                    <Route path="/posterizarr" element={<Posterizarr />} />
+                    <Route path="/nfs-mount" element={<NfsMount />} />
+                    <Route path="/autoscan" element={<Autoscan />} />
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="/about" element={<About />} />
+                  </Routes>
+                </Layout>
+              }
+            />
+          </Routes>
+        </BrowserRouter>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

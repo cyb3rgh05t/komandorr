@@ -16,14 +16,61 @@ import {
   Shield,
   Crown,
   Trash2,
+  Film,
+  Tv,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  Loader2,
+  PackageCheck,
+  Inbox,
+  Volume2,
+  Subtitles,
+  HelpCircle,
 } from "lucide-react";
 import { api } from "../services/api";
 import { useToast } from "../context/ToastContext";
 import ConfirmDialog from "../components/ConfirmDialog";
+import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 
 const CACHE_KEY = "overseerr_users_cache";
 const CACHE_TIMESTAMP_KEY = "overseerr_users_cache_timestamp";
 const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+
+const STAT_TILE_COLORS = {
+  cyan: "cyan-500",
+  amber: "amber-500",
+  emerald: "emerald-500",
+  violet: "purple-500",
+  green: "green-500",
+  blue: "blue-500",
+  purple: "purple-500",
+  rose: "pink-500",
+};
+
+// Same card as every other status card in the app
+function StatTile({ icon, color = "cyan", label, value }) {
+  if (color === "slate") {
+    return (
+      <StatCard
+        icon={icon}
+        label={label}
+        value={value}
+        valueClass="text-theme-text-muted"
+      />
+    );
+  }
+  return (
+    <StatCard
+      icon={icon}
+      label={label}
+      value={value}
+      color={STAT_TILE_COLORS[color] || "cyan-500"}
+    />
+  );
+}
 
 export default function VODPortal() {
   const { t } = useTranslation();
@@ -35,8 +82,11 @@ export default function VODPortal() {
   });
   const [loading, setLoading] = useState(false);
   const [overseerrStatus, setOverseerrStatus] = useState(null);
+  const [dashboardStats, setDashboardStats] = useState(null);
+  const [plexConfigured, setPlexConfigured] = useState(true);
   const [users, setUsers] = useState([]);
   const [usersLoading, setUsersLoading] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const [userRequests, setUserRequests] = useState({});
   const [requestsLoading, setRequestsLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -53,6 +103,7 @@ export default function VODPortal() {
 
     // Check VoDWisharr status and load settings first
     checkOverseerrStatus();
+    fetchDashboardStats();
     loadSettings();
 
     // Load cached data immediately for instant display
@@ -87,6 +138,7 @@ export default function VODPortal() {
 
     // Cache is stale or doesn't exist, fetch fresh data
     console.log("[VODPortal] Calling fetchUsers");
+    fetchUsers();
     fetchUserRequests();
   }, []);
 
@@ -158,6 +210,10 @@ export default function VODPortal() {
           email_domain: data.overseerr.email_domain,
         }));
       }
+      // Check if Plex is configured
+      if (!data.plex?.server_url || !data.plex?.server_token) {
+        setPlexConfigured(false);
+      }
     } catch (err) {
       console.error("Failed to load settings:", err);
     }
@@ -169,6 +225,15 @@ export default function VODPortal() {
       setOverseerrStatus(data);
     } catch (err) {
       console.error("Failed to check VoDWisharr status:", err);
+    }
+  };
+
+  const fetchDashboardStats = async () => {
+    try {
+      const data = await api.get("/overseerr/dashboard");
+      setDashboardStats(data);
+    } catch (err) {
+      console.error("Failed to fetch VoDWisharr dashboard stats:", err);
     }
   };
 
@@ -369,6 +434,22 @@ export default function VODPortal() {
   // Users are already filtered by backend, no need for local filtering
   const filteredUsers = users;
 
+  const refreshAll = async () => {
+    if (manualRefreshing) return;
+    setManualRefreshing(true);
+    try {
+      clearUsersCache();
+      await Promise.all([
+        fetchUsers(true, true, searchTerm),
+        fetchUserRequests(),
+        fetchDashboardStats(),
+        checkOverseerrStatus(),
+      ]);
+    } finally {
+      setManualRefreshing(false);
+    }
+  };
+
   return (
     <div className="px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6">
       {/* VoDWisharr Status - Only show if not configured or not reachable */}
@@ -392,122 +473,201 @@ export default function VODPortal() {
         )}
 
       {/* Header with Search & Refresh */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-        <div className="relative w-full sm:max-w-xs">
-          <Search
-            className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
-            size={18}
-          />
-          <input
-            type="text"
-            placeholder={t("vodPortal.searchPlaceholder") || "Search users..."}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-theme-card border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
-          />
-        </div>
-
-        <button
-          onClick={() => {
-            clearUsersCache();
-            fetchUsers(true, true, searchTerm); // skipCache=true, force=true
-          }}
-          disabled={usersLoading}
-          className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex-1 sm:flex-initial"
-        >
-          <RefreshCw
-            size={16}
-            className={`text-theme-primary transition-transform duration-500 ${
-              usersLoading ? "animate-spin" : ""
-            }`}
-          />
-          <span className="text-xs sm:text-sm">
-            {usersLoading
-              ? t("vodPortal.refreshing") || "Refreshing..."
-              : t("vodPortal.refresh") || "Refresh"}
-          </span>
-        </button>
-      </div>
+      <PageHeader
+        icon={Users}
+        title={t("nav.vodPortal", "VoD Portal")}
+        actions={
+          <>
+            <button
+              onClick={refreshAll}
+              disabled={manualRefreshing}
+              className="inline-flex items-center justify-center gap-2 bg-theme-card border border-theme rounded-lg px-4 py-2.5 text-sm font-semibold text-theme-text hover:text-white hover:border-theme-primary hover:bg-theme active:scale-95 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <RefreshCw
+                size={16}
+                className={`text-theme-primary transition-transform duration-500 ${
+                  manualRefreshing ? "animate-spin" : ""
+                }`}
+              />
+              <span className="text-xs sm:text-sm">
+                {manualRefreshing
+                  ? t("common.refreshing", "Refreshing...")
+                  : t("common.refresh", "Refresh")}
+              </span>
+            </button>
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
+                size={18}
+              />
+              <input
+                type="text"
+                placeholder={
+                  t("vodPortal.searchPlaceholder") || "Search users..."
+                }
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-theme-card border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
+              />
+            </div>
+          </>
+        }
+      />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-3">
-        {/* Total Users */}
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Users className="w-3 h-3 text-blue-500" />
-                {t("vodPortal.stats.totalUsers") || "Total Users"}
-              </p>
-              <p className="text-2xl font-bold text-blue-500 mt-1">
-                {usersLoading ? "..." : users.length}
-              </p>
-            </div>
-            <Users className="w-8 h-8 text-blue-500" />
-          </div>
-        </div>
-
-        {/* Admin Users */}
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Crown className="w-3 h-3 text-amber-500" />
-                {t("vodPortal.stats.adminUsers") || "Admin Users"}
-              </p>
-              <p className="text-2xl font-bold text-amber-500 mt-1">
-                {usersLoading
-                  ? "..."
-                  : users.filter(
-                      (u) => u.permissions && (u.permissions & 2) === 2,
-                    ).length}
-              </p>
-            </div>
-            <Crown className="w-8 h-8 text-amber-500" />
-          </div>
-        </div>
-
-        {/* Plex Users */}
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Server className="w-3 h-3 text-purple-500" />
-                {t("vodPortal.stats.plexUsers") || "Plex Users"}
-              </p>
-              <p className="text-2xl font-bold text-purple-500 mt-1">
-                {usersLoading
-                  ? "..."
-                  : users.filter((u) => u.plexToken || u.plexId).length}
-              </p>
-            </div>
-            <Server className="w-8 h-8 text-purple-500" />
-          </div>
-        </div>
-
-        {/* Local Users */}
-        <div className="bg-theme-card border border-theme rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <UserCheck className="w-3 h-3 text-green-500" />
-                {t("vodPortal.stats.localUsers") || "Local Users"}
-              </p>
-              <p className="text-2xl font-bold text-green-500 mt-1">
-                {usersLoading
-                  ? "..."
-                  : users.filter((u) => !u.plexToken && !u.plexId).length}
-              </p>
-            </div>
-            <UserCheck className="w-8 h-8 text-green-500" />
-          </div>
-        </div>
+        <StatCard
+          label={t("vodPortal.stats.totalUsers") || "Total Users"}
+          value={usersLoading ? "..." : users.length}
+          icon={Users}
+          color="blue-500"
+        />
+        <StatCard
+          label={t("vodPortal.stats.adminUsers") || "Admin Users"}
+          value={
+            usersLoading
+              ? "..."
+              : users.filter((u) => u.permissions && (u.permissions & 2) === 2)
+                  .length
+          }
+          icon={Crown}
+          color="amber-500"
+        />
+        <StatCard
+          label={t("vodPortal.stats.plexUsers") || "Plex Users"}
+          value={
+            usersLoading
+              ? "..."
+              : users.filter((u) => u.plexToken || u.plexId).length
+          }
+          icon={Server}
+          color="purple-500"
+        />
+        <StatCard
+          label={t("vodPortal.stats.localUsers") || "Local Users"}
+          value={
+            usersLoading
+              ? "..."
+              : users.filter((u) => !u.plexToken && !u.plexId).length
+          }
+          icon={UserCheck}
+          color="green-500"
+        />
       </div>
+
+      {/* Requests & Issues Stats (from /overseerr/dashboard) */}
+      {dashboardStats?.configured && dashboardStats?.reachable && (
+        <>
+          {/* Requests */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-theme-text">
+              <PackageCheck className="w-4 h-4 text-theme-primary" />
+              {t("vodPortal.stats.requestsTitle") || "Requests"}
+              <span className="text-xs font-normal text-theme-text-muted">
+                ({dashboardStats.requests?.total ?? 0})
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3">
+              <StatTile
+                icon={Inbox}
+                color="cyan"
+                label={t("vodPortal.stats.totalRequests") || "Total"}
+                value={dashboardStats.requests?.total ?? 0}
+              />
+              <StatTile
+                icon={Clock}
+                color="amber"
+                label={t("dashboard.charts.pending") || "Pending"}
+                value={dashboardStats.requests?.pending ?? 0}
+              />
+              <StatTile
+                icon={CheckCircle2}
+                color="emerald"
+                label={t("dashboard.charts.approved") || "Approved"}
+                value={dashboardStats.requests?.approved ?? 0}
+              />
+              <StatTile
+                icon={Loader2}
+                color="violet"
+                label={t("dashboard.charts.processing") || "Processing"}
+                value={dashboardStats.requests?.processing ?? 0}
+              />
+              <StatTile
+                icon={PackageCheck}
+                color="green"
+                label={t("dashboard.charts.available") || "Available"}
+                value={dashboardStats.requests?.available ?? 0}
+              />
+              <StatTile
+                icon={Film}
+                color="blue"
+                label={t("dashboard.charts.movies") || "Movies"}
+                value={dashboardStats.requests?.movie ?? 0}
+              />
+              <StatTile
+                icon={Tv}
+                color="purple"
+                label={t("dashboard.charts.tv") || "TV"}
+                value={dashboardStats.requests?.tv ?? 0}
+              />
+            </div>
+          </div>
+
+          {/* Issues */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-theme-text">
+              <AlertCircle className="w-4 h-4 text-rose-500" />
+              {t("vodPortal.stats.issuesTitle") || "Issues"}
+              <span className="text-xs font-normal text-theme-text-muted">
+                ({dashboardStats.issues?.total ?? 0})
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+              <StatTile
+                icon={AlertCircle}
+                color="rose"
+                label={t("dashboard.charts.openIssues") || "Open"}
+                value={dashboardStats.issues?.open ?? 0}
+              />
+              <StatTile
+                icon={CheckCircle2}
+                color="emerald"
+                label={t("dashboard.charts.closedIssues") || "Closed"}
+                value={dashboardStats.issues?.closed ?? 0}
+              />
+              <StatTile
+                icon={Film}
+                color="violet"
+                label={t("dashboard.charts.videoIssues") || "Video"}
+                value={dashboardStats.issues?.video ?? 0}
+              />
+              <StatTile
+                icon={Volume2}
+                color="amber"
+                label={t("dashboard.charts.audioIssues") || "Audio"}
+                value={dashboardStats.issues?.audio ?? 0}
+              />
+              <StatTile
+                icon={Subtitles}
+                color="cyan"
+                label={t("dashboard.charts.subtitleIssues") || "Subs"}
+                value={dashboardStats.issues?.subtitles ?? 0}
+              />
+              <StatTile
+                icon={HelpCircle}
+                color="slate"
+                label={t("dashboard.charts.otherIssues") || "Other"}
+                value={dashboardStats.issues?.others ?? 0}
+              />
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Create User Form */}
       <div className="bg-theme-card rounded-xl border border-theme shadow-lg overflow-hidden">
         {/* Header */}
-        <div className="bg-theme-primary/10 border-b border-theme px-4 py-3">
+        <div className="bg-theme-primary/10 px-4 py-3">
           <div className="flex items-center gap-2">
             <UserPlus className="w-5 h-5 text-theme-primary" />
             <h3 className="text-lg font-semibold text-theme-text">
@@ -538,7 +698,7 @@ export default function VODPortal() {
                     value={formData.username}
                     onChange={handleInputChange}
                     required
-                    className="w-full px-4 py-2 bg-theme-card border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
+                    className="w-full px-4 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
                     placeholder={
                       t("vodPortal.usernamePlaceholder") || "Enter username"
                     }
@@ -565,7 +725,7 @@ export default function VODPortal() {
                     value={formData.password}
                     onChange={handleInputChange}
                     required
-                    className="w-full px-4 py-2 bg-theme-card border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
+                    className="w-full px-4 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
                     placeholder={
                       t("vodPortal.passwordPlaceholder") || "Enter password"
                     }
@@ -594,7 +754,7 @@ export default function VODPortal() {
                   name="email_domain"
                   value={formData.email_domain}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-2 bg-theme-card border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
+                  className="w-full px-4 py-2 bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
                   placeholder={
                     t("vodPortal.emailDomainPlaceholder") || "example.com"
                   }
@@ -635,7 +795,7 @@ export default function VODPortal() {
       {/* Users List */}
       <div className="bg-theme-card rounded-xl border border-theme shadow-lg overflow-hidden">
         {/* Header */}
-        <div className="bg-theme-primary/10 border-b border-theme px-4 py-3">
+        <div className="bg-theme-primary/10 px-4 py-3">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-theme-primary" />
             <h3 className="text-lg font-semibold text-theme-text">
@@ -664,33 +824,51 @@ export default function VODPortal() {
             ) : (
               <table className="w-full min-w-[900px] text-sm">
                 <thead>
-                  <tr className="bg-theme-primary-80 border-b border-theme-primary">
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                      {t("vodPortal.username") || "Username"}
+                  <tr className="border-b border-theme-primary">
+                    <th className="text-left py-3 px-2">
+                      <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                        {t("vodPortal.username") || "Username"}
+                      </span>
                     </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                      {t("vodPortal.email") || "Email"}
+                    <th className="text-left py-3 px-2">
+                      <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                        {t("vodPortal.email") || "Email"}
+                      </span>
                     </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                      {t("vodPortal.displayName") || "Display Name"}
+                    <th className="text-left py-3 px-2">
+                      <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                        {t("vodPortal.displayName") || "Display Name"}
+                      </span>
                     </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                      {t("vodPortal.userRole") || "User Role"}
+                    <th className="text-left py-3 px-2">
+                      <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                        {t("vodPortal.userRole") || "User Role"}
+                      </span>
                     </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                      {t("vodPortal.userType") || "User Type"}
+                    <th className="text-left py-3 px-2">
+                      <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                        {t("vodPortal.userType") || "User Type"}
+                      </span>
                     </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                      {t("vodPortal.plexId") || "Plex ID"}
+                    <th className="text-left py-3 px-2">
+                      <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                        {t("vodPortal.plexId") || "Plex ID"}
+                      </span>
                     </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                      {t("vodPortal.createdAt") || "Created"}
+                    <th className="text-left py-3 px-2">
+                      <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                        {t("vodPortal.createdAt") || "Created"}
+                      </span>
                     </th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                      {t("vodPortal.requests") || "Requests"}
+                    <th className="text-left py-3 px-2">
+                      <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                        {t("vodPortal.requests") || "Requests"}
+                      </span>
                     </th>
-                    <th className="text-right py-3 px-4 text-sm font-semibold text-black">
-                      {t("vodPortal.actions") || "Actions"}
+                    <th className="text-right py-3 px-2">
+                      <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                        {t("vodPortal.actions") || "Actions"}
+                      </span>
                     </th>
                   </tr>
                 </thead>

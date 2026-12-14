@@ -26,6 +26,7 @@ const CircularProgress = ({
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (percentage / 100) * circumference;
   const isSmall = size <= 80;
+  const isTiny = size <= 55;
 
   return (
     <div className="relative" style={{ width: size, height: size }}>
@@ -66,13 +67,13 @@ const CircularProgress = ({
           <>
             {label && (
               <span
-                className={`font-medium text-theme-text-muted ${isSmall ? "text-[9px]" : "text-xs"} uppercase tracking-wider`}
+                className={`font-medium text-theme-text-muted ${isTiny ? "text-[8px]" : isSmall ? "text-[9px]" : "text-xs"} uppercase tracking-wider`}
               >
                 {label}
               </span>
             )}
             <div
-              className={`font-bold text-theme-text ${isSmall ? "text-lg" : "text-4xl"}`}
+              className={`font-bold text-theme-text ${isTiny ? "text-xs" : isSmall ? "text-sm" : "text-3xl"}`}
             >
               {percentage}%
             </div>
@@ -86,27 +87,81 @@ const CircularProgress = ({
 const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
   const { t } = useTranslation();
   const [carouselIndex, setCarouselIndex] = useState(0);
-  const [cardsPerPage, setCardsPerPage] = useState(6);
+  const [cardsPerPage, setCardsPerPage] = useState(4);
+  const [circleSize, setCircleSize] = useState({ main: 140, side: 60 });
 
-  // Calculate how many cards can fit based on screen width
+  // Calculate how many cards can fit and circle sizes based on screen width
   useEffect(() => {
-    const calculateCardsPerPage = () => {
+    const calculateLayout = () => {
       const width = window.innerWidth;
-      if (width < 640) return 1;
-      if (width < 768) return 2;
-      if (width < 1024) return 3;
-      if (width < 1280) return 4;
-      if (width < 1536) return 5;
-      if (width < 1920) return 6;
-      if (width < 2560) return 7;
-      if (width < 3440) return 9;
-      return 11;
+      let cards, main, side;
+
+      if (width < 640) {
+        cards = 1;
+        main = 150;
+        side = 64;
+      } else if (width < 768) {
+        cards = 2;
+        main = 125;
+        side = 54;
+      } else if (width < 1024) {
+        cards = 2;
+        main = 135;
+        side = 58;
+      } else if (width < 1280) {
+        cards = 3;
+        main = 125;
+        side = 54;
+      } else if (width < 1536) {
+        cards = 4;
+        main = 125;
+        side = 54;
+      } else if (width < 1920) {
+        cards = 5;
+        main = 130;
+        side = 56;
+      } else if (width < 2560) {
+        cards = 6;
+        main = 140;
+        side = 60;
+      } else if (width < 3440) {
+        // Ultrawide 1440p (3440x1440)
+        cards = 8;
+        main = 155;
+        side = 66;
+      } else if (width < 3840) {
+        // Between ultrawide and 4K
+        cards = 9;
+        main = 160;
+        side = 68;
+      } else if (width < 5120) {
+        // 4K (3840x2160)
+        cards = 10;
+        main = 165;
+        side = 70;
+      } else if (width < 6016) {
+        // Super ultrawide (5120x1440)
+        cards = 12;
+        main = 170;
+        side = 74;
+      } else {
+        // 6K+ displays
+        cards = 14;
+        main = 175;
+        side = 76;
+      }
+
+      return { cards, main, side };
     };
 
-    setCardsPerPage(calculateCardsPerPage());
+    const layout = calculateLayout();
+    setCardsPerPage(layout.cards);
+    setCircleSize({ main: layout.main, side: layout.side });
 
     const handleResize = () => {
-      setCardsPerPage(calculateCardsPerPage());
+      const layout = calculateLayout();
+      setCardsPerPage(layout.cards);
+      setCircleSize({ main: layout.main, side: layout.side });
       // Reset carousel index if it's out of bounds
       setCarouselIndex(0);
     };
@@ -121,11 +176,11 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
     trafficData.services.length === 0
   ) {
     return (
-      <div className="w-full bg-theme-card border border-theme rounded-xl shadow-lg overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-theme">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-theme-primary" />
-            <span className="text-sm font-semibold text-theme-text">
+      <div className="adm-panel w-full bg-theme-card border border-theme rounded-xl overflow-hidden">
+        <div className="flex items-center justify-between mx-4 mt-3.5 pb-2.5 border-b border-theme">
+          <div className="flex items-center gap-2.5">
+            <TrendingUp className="w-[18px] h-[18px] text-theme-primary" />
+            <span className="text-[15px] font-semibold text-theme-text">
               {t("dashboard.trafficChart") || "Traffic Overview"}
             </span>
           </div>
@@ -181,12 +236,9 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
     );
   }
 
-  // Filter services with active traffic
+  // Show all configured services that have a history array (even if currently idle)
   const activeServices = trafficData.services.filter(
-    (service) =>
-      service.traffic_history &&
-      service.traffic_history.length > 0 &&
-      (service.bandwidth_up > 0 || service.bandwidth_down > 0),
+    (service) => service.traffic_history && service.traffic_history.length > 0,
   );
 
   // Calculate totals
@@ -267,14 +319,14 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
   };
 
   return topServices.length > 0 ? (
-    <div className="w-full bg-theme-card border border-theme rounded-xl shadow-sm overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-theme">
-        <div className="flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-theme-primary" />
-          <span className="text-sm font-semibold text-theme-text">
+    <div className="adm-panel w-full bg-theme-card border border-theme rounded-xl overflow-hidden">
+      <div className="flex items-center justify-between mx-4 mt-3.5 pb-2.5 border-b border-theme">
+        <div className="flex items-center gap-2.5">
+          <TrendingUp className="w-[18px] h-[18px] text-theme-primary" />
+          <span className="text-[15px] font-semibold text-theme-text">
             {t("dashboard.trafficChart") || "Traffic Overview"}
           </span>
-          <span className="text-xs text-theme-text-muted">
+          <span className="adm-num text-xs text-theme-text-muted">
             ({allServices.length})
           </span>
         </div>
@@ -316,7 +368,7 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
         )}
 
         {/* Cards Container */}
-        <div className="flex justify-center gap-4 sm:gap-8 lg:gap-14 flex-1 overflow-hidden">
+        <div className="flex justify-center gap-4 sm:gap-5 lg:gap-7 xl:gap-9 flex-1 overflow-hidden">
           {topServices.map((service, index) => {
             const serviceBandwidth =
               (service.bandwidth_up || 0) + (service.bandwidth_down || 0);
@@ -357,68 +409,77 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
             return (
               <div
                 key={service.id || index}
-                className="relative group transition-all duration-300"
+                className="relative group transition-all duration-300 rounded-xl border border-theme bg-theme-hover/30 px-3 sm:px-4 py-3 sm:py-4"
               >
-                {/* Circles row: CPU - Traffic - RAM */}
-                <div className="flex items-center justify-center gap-2 sm:gap-4 mb-3 sm:mb-4">
-                  {/* CPU Circle (left) */}
-                  <div className="flex-shrink-0 self-end mb-2">
+                {/* Circles row: CPU - Traffic - RAM (each with label above) */}
+                <div className="flex items-end justify-center gap-2 sm:gap-3 mb-3 sm:mb-4">
+                  {/* CPU column */}
+                  <div className="flex flex-col items-center flex-shrink-0 mb-2">
+                    <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-amber-400 mb-1">
+                      CPU
+                    </span>
                     <CircularProgress
                       percentage={cpuPercent}
                       color="#f59e0b"
-                      size={60}
-                      label="CPU"
+                      size={circleSize.side}
                     />
                   </div>
 
-                  {/* Main Traffic Circle (center) */}
-                  <CircularProgress
-                    percentage={percentage}
-                    color={colorScheme.primary}
-                    size={140}
-                  >
-                    <span className="text-[9px] sm:text-[10px] font-medium text-theme-text-muted uppercase tracking-wider">
+                  {/* Main Traffic column (center) */}
+                  <div className="flex flex-col items-center">
+                    <span
+                      className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider mb-1"
+                      style={{ color: colorScheme.primary }}
+                    >
                       Traffic
                     </span>
-                    <div className="text-2xl sm:text-3xl font-bold text-theme-text">
-                      {percentage}%
-                    </div>
-                    <div className="flex items-center gap-1 mt-0.5 sm:mt-1">
-                      <ArrowUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-blue-400" />
-                      <span className="font-mono font-semibold text-[10px] sm:text-[11px] text-blue-400">
-                        {formatBandwidth(service.bandwidth_up || 0)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <ArrowDown className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-green-400" />
-                      <span className="font-mono font-semibold text-[10px] sm:text-[11px] text-green-400">
-                        {formatBandwidth(service.bandwidth_down || 0)}
-                      </span>
-                    </div>
-                  </CircularProgress>
+                    <CircularProgress
+                      percentage={percentage}
+                      color={colorScheme.primary}
+                      size={circleSize.main}
+                    >
+                      <div className="text-lg sm:text-xl lg:text-2xl font-bold text-theme-text leading-tight">
+                        {percentage}%
+                      </div>
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <ArrowUp className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-blue-400" />
+                        <span className="font-mono font-semibold text-[8px] sm:text-[9px] text-blue-400">
+                          {formatBandwidth(service.bandwidth_up || 0)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <ArrowDown className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-green-400" />
+                        <span className="font-mono font-semibold text-[8px] sm:text-[9px] text-green-400">
+                          {formatBandwidth(service.bandwidth_down || 0)}
+                        </span>
+                      </div>
+                    </CircularProgress>
+                  </div>
 
-                  {/* RAM Circle (right) */}
-                  <div className="flex-shrink-0 self-end mb-2">
+                  {/* RAM column */}
+                  <div className="flex flex-col items-center flex-shrink-0 mb-2">
+                    <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-cyan-400 mb-1">
+                      RAM
+                    </span>
                     <CircularProgress
                       percentage={memPercent}
                       color="#06b6d4"
-                      size={60}
-                      label="RAM"
+                      size={circleSize.side}
                     />
                   </div>
                 </div>
 
                 {/* Service Name */}
                 <div className="text-center mb-1">
-                  <div className="text-sm sm:text-base font-semibold text-theme-text truncate group-hover:text-theme-primary transition-colors max-w-[180px] mx-auto">
+                  <div className="text-xs sm:text-sm lg:text-base font-semibold text-theme-text truncate group-hover:text-theme-primary transition-colors max-w-[180px] mx-auto">
                     {service.name}
                   </div>
                 </div>
 
                 {/* Total Traffic */}
                 <div className="flex items-center justify-center gap-1">
-                  <Activity className="w-3 h-3 text-purple-400" />
-                  <span className="font-mono font-semibold text-xs sm:text-sm text-purple-400">
+                  <Activity className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-purple-400" />
+                  <span className="font-mono font-semibold text-[10px] sm:text-xs text-purple-400">
                     {formatBandwidth(serviceBandwidth)}
                   </span>
                 </div>

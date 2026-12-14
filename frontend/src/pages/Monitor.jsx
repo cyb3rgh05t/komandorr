@@ -15,130 +15,15 @@ import {
   Loader2,
   ExternalLink,
   AlertTriangle,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../services/api";
 import { useToast } from "../context/ToastContext";
-
-// Mini sparkline chart component - Line/Area chart style
-const MiniChart = ({ data = [], serviceId }) => {
-  if (!data || data.length === 0) {
-    return (
-      <div className="h-20 flex items-center justify-center text-theme-text-muted text-xs bg-[#0a0f1a] rounded border border-gray-800">
-        {/* Note: t() not available in this component scope, using hardcoded fallback */}
-        No data yet - waiting for measurements
-      </div>
-    );
-  }
-
-  const max = Math.max(...data);
-  const min = Math.min(...data);
-  const range = max - min || max * 0.1 || 1;
-
-  // Create unique gradient ID for this specific chart
-  const gradientId = `gradient-${serviceId}-${Date.now()}`;
-
-  // Create SVG path for the line
-  const width = 100;
-  const height = 100;
-
-  const points = data.map((value, index) => {
-    const x = (index / Math.max(data.length - 1, 1)) * width;
-    const y = (1 - (value - min) / range) * height;
-    return `${x},${y}`;
-  });
-
-  const linePath = `M ${points.join(" L ")}`;
-  const areaPath = `M 0,${height} L ${points.join(
-    " L ",
-  )} L ${width},${height} Z`;
-
-  return (
-    <div className="relative h-20 bg-[#0a0f1a] rounded border border-gray-800/50 overflow-hidden">
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-full"
-        preserveAspectRatio="none"
-      >
-        {/* Grid lines - very subtle */}
-        <line
-          x1="0"
-          y1="20"
-          x2={width}
-          y2="20"
-          stroke="rgba(255,255,255,0.02)"
-          strokeWidth="0.5"
-        />
-        <line
-          x1="0"
-          y1="40"
-          x2={width}
-          y2="40"
-          stroke="rgba(255,255,255,0.02)"
-          strokeWidth="0.5"
-        />
-        <line
-          x1="0"
-          y1="60"
-          x2={width}
-          y2="60"
-          stroke="rgba(255,255,255,0.02)"
-          strokeWidth="0.5"
-        />
-        <line
-          x1="0"
-          y1="80"
-          x2={width}
-          y2="80"
-          stroke="rgba(255,255,255,0.02)"
-          strokeWidth="0.5"
-        />
-
-        {/* Area fill with gradient - unique ID per service */}
-        <defs>
-          <linearGradient id={gradientId} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop
-              offset="0%"
-              style={{ stopColor: "#22c55e", stopOpacity: 0.2 }}
-            />
-            <stop
-              offset="100%"
-              style={{ stopColor: "#22c55e", stopOpacity: 0 }}
-            />
-          </linearGradient>
-        </defs>
-        <path d={areaPath} fill={`url(#${gradientId})`} />
-
-        {/* The line itself */}
-        <path
-          d={linePath}
-          fill="none"
-          stroke="#22c55e"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-
-      {/* Hover overlay for tooltip */}
-      <div className="absolute inset-0 flex">
-        {data.map((value, index) => (
-          <div
-            key={index}
-            className="flex-1 group relative"
-            title={`${value.toFixed(1)}ms`}
-          >
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900/95 border border-gray-700 rounded text-xs font-medium text-white opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-20">
-              {value.toFixed(1)}ms
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
+import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 
 export default function Monitor() {
   const { t } = useTranslation();
@@ -162,6 +47,7 @@ export default function Monitor() {
   const [, setCurrentTime] = useState(Date.now()); // Force re-render for time updates
   const [activeTab, setActiveTab] = useState(null);
   const [statusFilter, setStatusFilter] = useState(null); // null = all, 'online', 'offline', 'problem'
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
   // Update current time every second to refresh "X seconds ago" display
   useEffect(() => {
@@ -252,6 +138,42 @@ export default function Monitor() {
     if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
     return `${Math.floor(diff / 86400)}d ago`;
   };
+
+  const formatBandwidth = (mbps) => {
+    if (!mbps) return "0 KB/s";
+    if (mbps < 1) {
+      return `${(mbps * 1024).toFixed(2)} KB/s`;
+    }
+    return `${mbps.toFixed(2)} MB/s`;
+  };
+
+  const formatTraffic = (gb) => {
+    if (!gb) return "0 MB";
+    if (gb < 1) {
+      return `${(gb * 1024).toFixed(2)} MB`;
+    }
+    if (gb > 1024) {
+      return `${(gb / 1024).toFixed(2)} TB`;
+    }
+    return `${gb.toFixed(2)} GB`;
+  };
+
+  const totalBandwidthUp = services.reduce(
+    (sum, service) => sum + (service.traffic?.bandwidth_up || 0),
+    0,
+  );
+  const totalBandwidthDown = services.reduce(
+    (sum, service) => sum + (service.traffic?.bandwidth_down || 0),
+    0,
+  );
+  const totalTrafficUp = services.reduce(
+    (sum, service) => sum + Math.abs(service.traffic?.total_up || 0),
+    0,
+  );
+  const totalTrafficDown = services.reduce(
+    (sum, service) => sum + Math.abs(service.traffic?.total_down || 0),
+    0,
+  );
 
   // Calculate stats
   const stats = {
@@ -351,217 +273,190 @@ export default function Monitor() {
         </>
       ) : (
         <>
-          {/* Search Bar & Action Buttons */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-            <div className="relative w-full sm:max-w-xs">
-              <Search
-                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
-                size={18}
-              />
-              <input
-                type="text"
-                placeholder={t("monitor.searchPlaceholder")}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-theme-card border border-theme rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
-              />
-            </div>
+          <PageHeader
+            icon={Activity}
+            title={t("nav.monitorTraffic", "Ping & Traffic")}
+            actions={
+              <>
+                <button
+                  onClick={async () => {
+                    setManualRefreshing(true);
+                    try {
+                      await handleRefresh();
+                    } finally {
+                      setManualRefreshing(false);
+                    }
+                  }}
+                  disabled={manualRefreshing}
+                  className="flex items-center gap-2 px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium text-theme-text transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <RefreshCw
+                    size={16}
+                    className={`text-theme-primary transition-transform duration-500 ${
+                      manualRefreshing ? "animate-spin" : ""
+                    }`}
+                  />
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <button
-                onClick={handleRefresh}
-                disabled={isFetching}
-                className="flex items-center gap-2 px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium text-theme-text transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <RefreshCw
-                  size={16}
-                  className={`text-theme-primary transition-transform duration-500 ${
-                    isFetching ? "animate-spin" : ""
-                  }`}
-                />
-
-                <span>
-                  {isFetching
-                    ? t("common.refreshing", "Refreshing")
-                    : t("monitor.refresh")}
-                </span>
-              </button>
-            </div>
-          </div>
+                  <span>
+                    {manualRefreshing
+                      ? t("common.refreshing", "Refreshing")
+                      : t("monitor.refresh")}
+                  </span>
+                </button>
+                <div className="relative w-full sm:w-64">
+                  <Search
+                    className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
+                    size={18}
+                  />
+                  <input
+                    type="text"
+                    placeholder={t("monitor.searchPlaceholder")}
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2 bg-theme-card border border-theme rounded-lg text-theme-text text-sm placeholder-theme-text-muted transition-all focus:outline-none focus:border-theme-primary"
+                  />
+                </div>
+              </>
+            }
+          />
 
           {/* Stats Overview */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            <button
+            <StatCard
+              label={t("monitor.stats.total")}
+              value={stats.total}
+              icon={LayoutDashboard}
+              color="theme-primary"
+              valueClass="text-theme-text"
               onClick={() => setStatusFilter(null)}
-              className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all text-left hover:border-theme-primary hover:bg-theme-primary/10"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <LayoutDashboard className="w-3 h-3 text-theme-primary" />
-                    {t("monitor.stats.total")}
-                  </p>
-                  <p className="text-2xl font-bold text-theme-text">
-                    {stats.total}
-                  </p>
-                </div>
-                <div className="p-2 rounded-lg bg-theme-primary/10 text-theme-primary">
-                  <LayoutDashboard className="w-5 h-5" />
-                </div>
-              </div>
-            </button>
-
-            <button
+            />
+            <StatCard
+              label={t("monitor.stats.online")}
+              value={stats.online}
+              icon={CheckCircle2}
+              color="green-500"
+              active={statusFilter === "online"}
               onClick={() => setStatusFilter("online")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all text-left hover:bg-green-500/10 ${
-                statusFilter === "online"
-                  ? "border-green-500 ring-1 ring-green-500/20"
-                  : "border-theme hover:border-green-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-green-500" />
-                    {t("monitor.stats.online")}
-                  </p>
-                  <p className="text-2xl font-bold text-green-500">
-                    {stats.online}
-                  </p>
-                </div>
-                <div className="p-2 rounded-lg bg-green-500/10 text-green-500">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-              </div>
-            </button>
-
-            <button
+            />
+            <StatCard
+              label={t("monitor.stats.offline")}
+              value={stats.offline}
+              icon={Power}
+              color="red-500"
+              active={statusFilter === "offline"}
               onClick={() => setStatusFilter("offline")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all text-left hover:bg-red-500/10 ${
-                statusFilter === "offline"
-                  ? "border-red-500 ring-1 ring-red-500/20"
-                  : "border-theme hover:border-red-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Power className="w-3 h-3 text-red-500" />
-                    {t("monitor.stats.offline")}
-                  </p>
-                  <p className="text-2xl font-bold text-red-500">
-                    {stats.offline}
-                  </p>
-                </div>
-                <div className="p-2 rounded-lg bg-red-500/10 text-red-500">
-                  <Power className="w-5 h-5" />
-                </div>
-              </div>
-            </button>
-
-            <button
+            />
+            <StatCard
+              label={
+                <>
+                  {t("monitor.stats.problem")}
+                  <span className="ml-1.5 normal-case tracking-normal opacity-80">
+                    ({t("monitor.stats.slowLabel")})
+                  </span>
+                </>
+              }
+              value={stats.problem}
+              icon={AlertTriangle}
+              color="amber-500"
+              active={statusFilter === "problem"}
               onClick={() => setStatusFilter("problem")}
-              className={`bg-theme-card border rounded-lg p-4 hover:shadow-md transition-all text-left hover:bg-amber-500/10 ${
-                statusFilter === "problem"
-                  ? "border-amber-500 ring-1 ring-amber-500/20"
-                  : "border-theme hover:border-amber-500/50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3 text-amber-500" />
-                    {t("monitor.stats.problem")}
-                  </p>
-                  <p className="text-[11px] text-theme-text-muted">
-                    {t("monitor.stats.slowLabel")}
-                  </p>
-                  <p className="text-2xl font-bold text-amber-500">
-                    {stats.problem}
-                  </p>
-                </div>
-                <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-              </div>
-            </button>
+            />
+            <StatCard
+              label={t("monitor.stats.avgResponse")}
+              value={
+                <>
+                  {stats.avgResponseTime}
+                  <span className="text-sm text-blue-400 ml-1">
+                    {t("monitor.stats.ms")}
+                  </span>
+                </>
+              }
+              icon={Zap}
+              color="blue-500"
+            />
+          </div>
 
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-blue-500/50 hover:bg-blue-500/10">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                    <Zap className="w-3 h-3 text-blue-500" />
-                    {t("monitor.stats.avgResponse")}
-                  </p>
-                  <p className="text-2xl font-bold text-blue-500">
-                    {stats.avgResponseTime}
-                    <span className="text-sm text-blue-400 ml-1">
-                      {t("monitor.stats.ms")}
-                    </span>
-                  </p>
-                </div>
-                <div className="p-2 rounded-lg bg-blue-500/10 text-blue-500">
-                  <Zap className="w-5 h-5" strokeWidth={1.5} />
-                </div>
-              </div>
-            </div>
+          {/* Traffic Overview */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <StatCard
+              label={t("traffic.page.stats.upload")}
+              value={formatBandwidth(totalBandwidthUp)}
+              icon={ArrowUp}
+              color="blue-500"
+            />
+            <StatCard
+              label={t("traffic.page.stats.download")}
+              value={formatBandwidth(totalBandwidthDown)}
+              icon={ArrowDown}
+              color="green-500"
+            />
+            <StatCard
+              label={t("traffic.page.stats.uploaded")}
+              value={formatTraffic(totalTrafficUp)}
+              icon={TrendingUp}
+              color="orange-500"
+            />
+            <StatCard
+              label={t("traffic.page.stats.downloaded")}
+              value={formatTraffic(totalTrafficDown)}
+              icon={TrendingUp}
+              color="cyan-500"
+            />
           </div>
 
           {/* Group Tabs */}
           {allGroups.length > 0 && (
-            <div className="bg-theme-card border border-theme rounded-lg p-2 overflow-x-auto">
-              <div className="flex gap-2 min-w-max">
-                <button
-                  onClick={() => {
-                    setActiveTab("ALL");
-                    setCurrentPage(1);
-                  }}
-                  className={`px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
+            <div className="inline-flex items-center bg-theme-card border border-theme rounded-xl p-1 gap-0.5 overflow-x-auto">
+              <button
+                onClick={() => {
+                  setActiveTab("ALL");
+                  setCurrentPage(1);
+                }}
+                className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+                  activeTab === "ALL"
+                    ? "bg-theme-primary text-black shadow-md shadow-theme-primary/25"
+                    : "text-theme-text-muted hover:text-theme-text hover:bg-theme-hover/60"
+                }`}
+              >
+                {t("monitor.tabs.all")}
+                <span
+                  className={`ml-2 text-xs ${
                     activeTab === "ALL"
-                      ? "bg-theme-primary text-black shadow-md"
-                      : "bg-theme-hover/50 text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
+                      ? "text-black/70"
+                      : "text-theme-text-muted"
                   }`}
                 >
-                  {t("monitor.tabs.all")}
-                  <span
-                    className={`ml-2 text-xs ${
-                      activeTab === "ALL"
-                        ? "text-black/70"
-                        : "text-theme-text-muted"
+                  ({filteredServices.length})
+                </span>
+              </button>
+              {allGroups.map((groupName) => {
+                const groupServices = groupedServices[groupName] || [];
+                return (
+                  <button
+                    key={groupName}
+                    onClick={() => {
+                      setActiveTab(groupName);
+                      setCurrentPage(1);
+                    }}
+                    className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+                      activeTab === groupName
+                        ? "bg-theme-primary text-black shadow-md shadow-theme-primary/25"
+                        : "text-theme-text-muted hover:text-theme-text hover:bg-theme-hover/60"
                     }`}
                   >
-                    ({filteredServices.length})
-                  </span>
-                </button>
-                {allGroups.map((groupName) => {
-                  const groupServices = groupedServices[groupName] || [];
-                  return (
-                    <button
-                      key={groupName}
-                      onClick={() => {
-                        setActiveTab(groupName);
-                        setCurrentPage(1); // Reset to first page when changing tabs
-                      }}
-                      className={`px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
+                    {groupName}
+                    <span
+                      className={`ml-2 text-xs ${
                         activeTab === groupName
-                          ? "bg-theme-primary text-black shadow-md"
-                          : "bg-theme-hover/50 text-theme-text-muted hover:bg-theme-primary/20 hover:text-theme-primary"
+                          ? "text-black/70"
+                          : "text-theme-text-muted"
                       }`}
                     >
-                      {groupName}
-                      <span
-                        className={`ml-2 text-xs ${
-                          activeTab === groupName
-                            ? "text-black/70"
-                            : "text-theme-text-muted"
-                        }`}
-                      >
-                        ({groupServices.length})
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                      ({groupServices.length})
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -769,9 +664,9 @@ export default function Monitor() {
                         </div>
                       </div>
 
-                      {/* Response Time Stats */}
-                      {service.response_time && (
-                        <div className="grid grid-cols-1 gap-3">
+                      {/* Response Time + Traffic Stats */}
+                      <div className="space-y-3">
+                        {service.response_time && (
                           <div className="bg-gradient-to-br from-blue-500/10 to-blue-500/5 border border-blue-500/20 rounded-lg p-3">
                             <div className="flex items-center gap-1.5 mb-1">
                               <TrendingUp className="w-3 h-3 text-blue-400" />
@@ -784,72 +679,95 @@ export default function Monitor() {
                               {t("monitor.stats.ms")}
                             </p>
                           </div>
-                        </div>
-                      )}
+                        )}
 
-                      {/* Chart Section */}
-                      <div className="bg-theme-card border border-theme rounded-lg p-4 space-y-3">
-                        <div className="flex items-center gap-2 mb-2">
-                          <div className="p-1.5 bg-theme-primary/20 rounded">
-                            <TrendingUp
-                              size={14}
-                              className="text-theme-primary"
-                            />
+                        {service.traffic && (
+                          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                            <div className="min-w-0 bg-gradient-to-br from-blue-500/20 to-blue-500/5 border border-blue-500/30 rounded-lg p-2.5 sm:p-3">
+                              <div className="flex items-center gap-1.5 mb-1.5 min-w-0">
+                                <div className="p-1 bg-blue-500/20 rounded shrink-0">
+                                  <ArrowUp className="w-3 h-3 text-blue-400" />
+                                </div>
+                                <p className="text-[10px] text-blue-400 font-bold uppercase tracking-wider truncate">
+                                  {t("traffic.page.stats.uploadSpeed")}
+                                </p>
+                              </div>
+                              <p
+                                className="text-sm sm:text-base font-bold text-blue-400 truncate"
+                                title={formatBandwidth(
+                                  service.traffic?.bandwidth_up || 0,
+                                )}
+                              >
+                                {formatBandwidth(
+                                  service.traffic?.bandwidth_up || 0,
+                                )}
+                              </p>
+                            </div>
+
+                            <div className="min-w-0 bg-gradient-to-br from-green-500/20 to-green-500/5 border border-green-500/30 rounded-lg p-2.5 sm:p-3">
+                              <div className="flex items-center gap-1.5 mb-1.5 min-w-0">
+                                <div className="p-1 bg-green-500/20 rounded shrink-0">
+                                  <ArrowDown className="w-3 h-3 text-green-400" />
+                                </div>
+                                <p className="text-[10px] text-green-400 font-bold uppercase tracking-wider truncate">
+                                  {t("traffic.page.stats.downloadSpeed")}
+                                </p>
+                              </div>
+                              <p
+                                className="text-sm sm:text-base font-bold text-green-400 truncate"
+                                title={formatBandwidth(
+                                  service.traffic?.bandwidth_down || 0,
+                                )}
+                              >
+                                {formatBandwidth(
+                                  service.traffic?.bandwidth_down || 0,
+                                )}
+                              </p>
+                            </div>
+
+                            <div className="min-w-0 bg-gradient-to-br from-orange-500/20 to-orange-500/5 border border-orange-500/30 rounded-lg p-2.5 sm:p-3">
+                              <div className="flex items-center gap-1.5 mb-1.5 min-w-0">
+                                <div className="p-1 bg-orange-500/20 rounded shrink-0">
+                                  <ArrowUp className="w-3 h-3 text-orange-400" />
+                                </div>
+                                <p className="text-[10px] text-orange-400 font-bold uppercase tracking-wider truncate">
+                                  {t("traffic.page.stats.totalUpload")}
+                                </p>
+                              </div>
+                              <p
+                                className="text-sm sm:text-base font-bold text-orange-400 truncate"
+                                title={formatTraffic(
+                                  Math.abs(service.traffic?.total_up || 0),
+                                )}
+                              >
+                                {formatTraffic(
+                                  Math.abs(service.traffic?.total_up || 0),
+                                )}
+                              </p>
+                            </div>
+
+                            <div className="min-w-0 bg-gradient-to-br from-cyan-500/20 to-cyan-500/5 border border-cyan-500/30 rounded-lg p-2.5 sm:p-3">
+                              <div className="flex items-center gap-1.5 mb-1.5 min-w-0">
+                                <div className="p-1 bg-cyan-500/20 rounded shrink-0">
+                                  <ArrowDown className="w-3 h-3 text-cyan-400" />
+                                </div>
+                                <p className="text-[10px] text-cyan-400 font-bold uppercase tracking-wider truncate">
+                                  {t("traffic.page.stats.totalDownload")}
+                                </p>
+                              </div>
+                              <p
+                                className="text-sm sm:text-base font-bold text-cyan-400 truncate"
+                                title={formatTraffic(
+                                  Math.abs(service.traffic?.total_down || 0),
+                                )}
+                              >
+                                {formatTraffic(
+                                  Math.abs(service.traffic?.total_down || 0),
+                                )}
+                              </p>
+                            </div>
                           </div>
-                          <span className="text-xs font-bold text-theme-text uppercase tracking-wider">
-                            {t("monitor.service.responseTimeHistory")}
-                          </span>
-                        </div>
-
-                        {/* Response Time Chart */}
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-xs text-green-500 font-medium flex items-center gap-1">
-                              <TrendingUp size={12} />
-                              {t("monitor.service.responseTime")}
-                            </span>
-                            {(() => {
-                              const history = (
-                                service.response_history || []
-                              ).map((point) => point.response_time);
-                              const displayData =
-                                history.length > 0
-                                  ? history
-                                  : service.response_time
-                                    ? [service.response_time]
-                                    : [];
-
-                              if (displayData.length > 0) {
-                                const avg =
-                                  displayData.reduce((a, b) => a + b, 0) /
-                                  displayData.length;
-                                const max = Math.max(...displayData);
-                                return (
-                                  <span className="text-xs text-theme-text-muted">
-                                    {t("monitor.service.avg")}: {avg.toFixed(1)}{" "}
-                                    {t("monitor.stats.ms")} •{" "}
-                                    {t("monitor.service.max")}: {max.toFixed(1)}{" "}
-                                    {t("monitor.stats.ms")}
-                                  </span>
-                                );
-                              }
-                              return null;
-                            })()}
-                          </div>
-                          <MiniChart
-                            serviceId={service.id}
-                            data={(() => {
-                              const history = (
-                                service.response_history || []
-                              ).map((point) => point.response_time);
-                              return history.length > 0
-                                ? history
-                                : service.response_time
-                                  ? [service.response_time]
-                                  : [];
-                            })()}
-                          />
-                        </div>
+                        )}
                       </div>
                     </div>
                   </a>

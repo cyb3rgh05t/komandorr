@@ -1,22 +1,83 @@
-import ThemeDropdown from "../ThemeDropdown";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import LanguageDropdown from "../LanguageDropdown";
 import UserDropdown from "../UserDropdown";
 
-export default function TopNavbar() {
-  // Check if user is authenticated
-  const isAuthenticated = !!sessionStorage.getItem("auth_credentials");
+function LiveClock() {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   return (
-    <header className="sticky top-0 z-20 bg-theme-card border-b border-theme">
-      <div className="flex items-center justify-end px-3 sm:px-6 py-3 gap-2 sm:gap-3">
-        {/* Language Switcher */}
-        <LanguageDropdown />
+    <time className="adm-num adm-clock hidden sm:inline-block">
+      {now.toLocaleTimeString([], { hour12: false })}
+    </time>
+  );
+}
 
-        {/* Theme Switcher */}
-        <ThemeDropdown />
+// "/vod-streams-history" -> "Vod Streams History"
+function humanize(segment) {
+  return decodeURIComponent(segment)
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
-        {/* User Menu - Only show if authenticated */}
-        {isAuthenticated && <UserDropdown />}
+export default function TopNavbar() {
+  const { t } = useTranslation();
+  // Check if user is authenticated
+  const isAuthenticated = !!sessionStorage.getItem("auth_credentials");
+  const { pathname } = useLocation();
+  const crumbs = pathname.split("/").filter(Boolean).map(humanize);
+  if (crumbs.length === 0) crumbs.push("Dashboard");
+
+  return (
+    <header className="sticky top-0 z-20 adm-topbar">
+      <div className="flex items-center justify-between px-3 sm:px-6 py-2.5 gap-2 sm:gap-3">
+        {/* Left padding leaves room for the sidebar toggle on small screens */}
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-2.5 min-w-0 pl-12 md:pl-14 2xl:pl-0 text-sm"
+        >
+          <span className="hidden sm:inline text-xs font-medium uppercase text-theme-text-muted">
+            Komandorr
+          </span>
+          {crumbs.map((crumb, i) => (
+            <span
+              key={`${crumb}-${i}`}
+              className="flex items-center gap-2.5 min-w-0"
+            >
+              <span className="text-xs text-theme-text-muted hidden sm:inline">
+                /
+              </span>
+              <span
+                className={`truncate ${
+                  i === crumbs.length - 1
+                    ? "text-theme-primary font-bold text-[15px]"
+                    : "text-theme-text-muted text-xs font-medium uppercase"
+                }`}
+              >
+                {crumb}
+              </span>
+            </span>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <span className="adm-pill hidden sm:inline-flex">
+            {t("topbar.live", "Live")}
+          </span>
+          <LiveClock />
+
+          {/* Language Switcher */}
+          <LanguageDropdown />
+
+          {/* User Menu - Only show if authenticated */}
+          {isAuthenticated && <UserDropdown />}
+        </div>
       </div>
     </header>
   );

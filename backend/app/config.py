@@ -49,17 +49,31 @@ class Settings(BaseSettings):
     PLEX_SERVER_URL: str = ""
     PLEX_SERVER_TOKEN: str = ""
     PLEX_SERVER_NAME: str = "Plex Server"
+    PLEX_INSTANCES: list = []
 
     # Uploader Configuration
     UPLOADER_BASE_URL: str = ""
 
-    # VPN Proxy Manager Configuration
+    # VOD Panel (Nimbus Admin API) used for VOD Sync live connections
+    VODPANEL_URL: str = ""
+    VODPANEL_ACCESS_CODE: str = ""
+    VODPANEL_API_KEY: str = ""
+
+    # VPN Proxy Manager Configuration (multi-instance)
     VPN_PROXY_URL: str = ""
     VPN_PROXY_API_KEY: str = ""
+    VPN_PROXY_INSTANCES: list = []
 
     # Posterizarr Configuration
     POSTERIZARR_URL: str = ""
     POSTERIZARR_API_KEY: str = ""
+    POSTERIZARR_INSTANCES: list = []
+
+    # NFS Mount Manager Configuration (multi-instance)
+    NFS_MOUNT_INSTANCES: list = []
+
+    # Autoscan Configuration (multi-instance, optional Basic Auth)
+    AUTOSCAN_INSTANCES: list = []
 
     # CORS Configuration
     CORS_ORIGINS: str = "http://localhost:3000"
@@ -102,30 +116,130 @@ class Settings(BaseSettings):
             )
         if "plex" in config_data:
             plex_config = config_data["plex"]
-            self.PLEX_SERVER_URL = plex_config.get("server_url", self.PLEX_SERVER_URL)
-            self.PLEX_SERVER_TOKEN = plex_config.get(
-                "server_token", self.PLEX_SERVER_TOKEN
-            )
-            self.PLEX_SERVER_NAME = plex_config.get(
-                "server_name", self.PLEX_SERVER_NAME
-            )
+            # New multi-instance format
+            if "instances" in plex_config:
+                self.PLEX_INSTANCES = plex_config["instances"]
+                # Set first instance as default for backward compat
+                if self.PLEX_INSTANCES:
+                    first = self.PLEX_INSTANCES[0]
+                    self.PLEX_SERVER_URL = first.get("url", "")
+                    self.PLEX_SERVER_TOKEN = first.get("token", "")
+                    self.PLEX_SERVER_NAME = first.get("server_name", "Plex Server")
+            else:
+                # Backward compat: old single-server format
+                self.PLEX_SERVER_URL = plex_config.get(
+                    "server_url", self.PLEX_SERVER_URL
+                )
+                self.PLEX_SERVER_TOKEN = plex_config.get(
+                    "server_token", self.PLEX_SERVER_TOKEN
+                )
+                self.PLEX_SERVER_NAME = plex_config.get(
+                    "server_name", self.PLEX_SERVER_NAME
+                )
+                if self.PLEX_SERVER_URL or self.PLEX_SERVER_TOKEN:
+                    self.PLEX_INSTANCES = [
+                        {
+                            "id": "plex-default",
+                            "name": self.PLEX_SERVER_NAME,
+                            "url": self.PLEX_SERVER_URL,
+                            "token": self.PLEX_SERVER_TOKEN,
+                            "server_name": self.PLEX_SERVER_NAME,
+                        }
+                    ]
         if "uploader" in config_data:
             uploader_config = config_data["uploader"]
             self.UPLOADER_BASE_URL = uploader_config.get(
                 "base_url", self.UPLOADER_BASE_URL
             )
+        if "vod_panel" in config_data:
+            vod_panel_config = config_data["vod_panel"]
+            self.VODPANEL_URL = vod_panel_config.get("url", self.VODPANEL_URL)
+            self.VODPANEL_ACCESS_CODE = vod_panel_config.get(
+                "access_code", self.VODPANEL_ACCESS_CODE
+            )
+            self.VODPANEL_API_KEY = vod_panel_config.get(
+                "api_key", self.VODPANEL_API_KEY
+            )
         if "vpn_proxy" in config_data:
             vpn_proxy_config = config_data["vpn_proxy"]
-            self.VPN_PROXY_URL = vpn_proxy_config.get("url", self.VPN_PROXY_URL)
-            self.VPN_PROXY_API_KEY = vpn_proxy_config.get(
-                "api_key", self.VPN_PROXY_API_KEY
-            )
+            # New multi-instance format
+            if "instances" in vpn_proxy_config:
+                self.VPN_PROXY_INSTANCES = vpn_proxy_config["instances"]
+                if self.VPN_PROXY_INSTANCES:
+                    first = self.VPN_PROXY_INSTANCES[0]
+                    self.VPN_PROXY_URL = first.get("url", "")
+                    self.VPN_PROXY_API_KEY = first.get("api_key", "")
+            else:
+                # Backward compat: old single-instance format
+                self.VPN_PROXY_URL = vpn_proxy_config.get("url", self.VPN_PROXY_URL)
+                self.VPN_PROXY_API_KEY = vpn_proxy_config.get(
+                    "api_key", self.VPN_PROXY_API_KEY
+                )
+                if self.VPN_PROXY_URL or self.VPN_PROXY_API_KEY:
+                    self.VPN_PROXY_INSTANCES = [
+                        {
+                            "id": "vpn-default",
+                            "name": "VPN Proxy Manager",
+                            "url": self.VPN_PROXY_URL,
+                            "api_key": self.VPN_PROXY_API_KEY,
+                        }
+                    ]
         if "posterizarr" in config_data:
             posterizarr_config = config_data["posterizarr"]
-            self.POSTERIZARR_URL = posterizarr_config.get("url", self.POSTERIZARR_URL)
-            self.POSTERIZARR_API_KEY = posterizarr_config.get(
-                "api_key", self.POSTERIZARR_API_KEY
-            )
+            # New multi-instance format
+            if "instances" in posterizarr_config:
+                self.POSTERIZARR_INSTANCES = posterizarr_config["instances"]
+                # Set first instance as default for backward compat
+                if self.POSTERIZARR_INSTANCES:
+                    first = self.POSTERIZARR_INSTANCES[0]
+                    self.POSTERIZARR_URL = first.get("url", "")
+                    self.POSTERIZARR_API_KEY = first.get("api_key", "")
+            else:
+                # Backward compat: old single-instance format
+                self.POSTERIZARR_URL = posterizarr_config.get(
+                    "url", self.POSTERIZARR_URL
+                )
+                self.POSTERIZARR_API_KEY = posterizarr_config.get(
+                    "api_key", self.POSTERIZARR_API_KEY
+                )
+                if self.POSTERIZARR_URL or self.POSTERIZARR_API_KEY:
+                    self.POSTERIZARR_INSTANCES = [
+                        {
+                            "id": "posterizarr-default",
+                            "name": "Posterizarr",
+                            "url": self.POSTERIZARR_URL,
+                            "api_key": self.POSTERIZARR_API_KEY,
+                        }
+                    ]
+        if "nfs_mount" in config_data:
+            nfs_mount_config = config_data["nfs_mount"]
+            # New multi-instance format
+            if "instances" in nfs_mount_config:
+                self.NFS_MOUNT_INSTANCES = nfs_mount_config["instances"]
+            # Backward compat: old single-manager format
+            elif nfs_mount_config.get("url") or nfs_mount_config.get("api_key"):
+                self.NFS_MOUNT_INSTANCES = [
+                    {
+                        "id": "nfs-default",
+                        "name": "NFS Mount Manager",
+                        "url": nfs_mount_config.get("url", ""),
+                        "api_key": nfs_mount_config.get("api_key", ""),
+                    }
+                ]
+        if "autoscan" in config_data:
+            autoscan_config = config_data["autoscan"]
+            if "instances" in autoscan_config:
+                self.AUTOSCAN_INSTANCES = autoscan_config["instances"]
+            elif autoscan_config.get("url"):
+                self.AUTOSCAN_INSTANCES = [
+                    {
+                        "id": "autoscan-default",
+                        "name": "Autoscan",
+                        "url": autoscan_config.get("url", ""),
+                        "username": autoscan_config.get("username", ""),
+                        "password": autoscan_config.get("password", ""),
+                    }
+                ]
 
     @property
     def cors_origins_list(self) -> List[str]:

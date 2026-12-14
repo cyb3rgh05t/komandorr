@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import InstanceTabs, { useInstanceTabs } from "../components/InstanceTabs";
 import {
   RefreshCw,
   Clock,
@@ -15,8 +17,20 @@ import {
   ArrowUpCircle,
   Layers,
   WifiOff,
+  Image,
+  Globe,
+  Activity,
+  HardDrive,
+  Database,
+  Tv,
+  AlertTriangle,
+  Scissors,
+  Type,
+  BarChart3,
 } from "lucide-react";
 import { api } from "../services/api";
+import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 
 function formatBytes(bytes) {
   if (!bytes && bytes !== 0) return "—";
@@ -72,12 +86,26 @@ function formatTime(ts) {
   }
 }
 export default function Posterizarr() {
-  // Connection check
-  const { data: connStatus } = useQuery({
-    queryKey: ["posterizarr-status"],
-    queryFn: () => api.get("/posterizarr/status"),
+  // Fetch Posterizarr instances
+  const { data: instancesData } = useQuery({
+    queryKey: ["posterizarr-instances"],
+    queryFn: () => api.get("/posterizarr/instances"),
     staleTime: 30000,
     refetchInterval: 30000,
+  });
+  const { effectiveTab, setActiveTab, instances } =
+    useInstanceTabs(instancesData);
+  const instParam = effectiveTab
+    ? `?instance_id=${encodeURIComponent(effectiveTab)}`
+    : "";
+
+  // Connection check
+  const { data: connStatus } = useQuery({
+    queryKey: ["posterizarr-status", effectiveTab],
+    queryFn: () => api.get(`/posterizarr/status${instParam}`),
+    staleTime: 30000,
+    refetchInterval: 30000,
+    enabled: instances.length > 0 || !instancesData,
   });
 
   // Dashboard: combined status + version + system info
@@ -87,8 +115,8 @@ export default function Posterizarr() {
     isFetching: dashFetching,
     refetch: refetchDash,
   } = useQuery({
-    queryKey: ["posterizarr-dashboard"],
-    queryFn: () => api.get("/posterizarr/dashboard"),
+    queryKey: ["posterizarr-dashboard", effectiveTab],
+    queryFn: () => api.get(`/posterizarr/dashboard${instParam}`),
     staleTime: 10000,
     refetchInterval: 15000,
     placeholderData: (prev) => prev,
@@ -97,8 +125,8 @@ export default function Posterizarr() {
 
   // Scheduler
   const { data: scheduler, refetch: refetchScheduler } = useQuery({
-    queryKey: ["posterizarr-scheduler"],
-    queryFn: () => api.get("/posterizarr/scheduler"),
+    queryKey: ["posterizarr-scheduler", effectiveTab],
+    queryFn: () => api.get(`/posterizarr/scheduler${instParam}`),
     staleTime: 10000,
     refetchInterval: 15000,
     placeholderData: (prev) => prev,
@@ -107,8 +135,11 @@ export default function Posterizarr() {
 
   // Runtime history
   const { data: history, refetch: refetchHistory } = useQuery({
-    queryKey: ["posterizarr-history"],
-    queryFn: () => api.get("/posterizarr/runtime-history?limit=15"),
+    queryKey: ["posterizarr-history", effectiveTab],
+    queryFn: () =>
+      api.get(
+        `/posterizarr/runtime-history${instParam ? instParam + "&" : "?"}limit=15`,
+      ),
     staleTime: 15000,
     refetchInterval: 30000,
     placeholderData: (prev) => prev,
@@ -117,8 +148,8 @@ export default function Posterizarr() {
 
   // Assets stats
   const { data: assetsStats, refetch: refetchAssets } = useQuery({
-    queryKey: ["posterizarr-assets-stats"],
-    queryFn: () => api.get("/posterizarr/assets/stats"),
+    queryKey: ["posterizarr-assets-stats", effectiveTab],
+    queryFn: () => api.get(`/posterizarr/assets/stats${instParam}`),
     staleTime: 30000,
     refetchInterval: 60000,
     placeholderData: (prev) => prev,
@@ -127,8 +158,8 @@ export default function Posterizarr() {
 
   // Plex export
   const { data: plexExport } = useQuery({
-    queryKey: ["posterizarr-plex-stats"],
-    queryFn: () => api.get("/posterizarr/plex-export/statistics"),
+    queryKey: ["posterizarr-plex-stats", effectiveTab],
+    queryFn: () => api.get(`/posterizarr/plex-export/statistics${instParam}`),
     staleTime: 30000,
     refetchInterval: 60000,
     placeholderData: (prev) => prev,
@@ -136,6 +167,8 @@ export default function Posterizarr() {
   });
 
   const isConnected = connStatus?.connected;
+
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
   const refetchAll = () => {
     refetchDash();
@@ -198,23 +231,86 @@ export default function Posterizarr() {
       )}
 
       {/* Refresh button */}
-      <div className="flex justify-end">
-        <button
-          onClick={refetchAll}
-          disabled={dashFetching}
-          className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <RefreshCw
-            className={`w-4 h-4 text-theme-primary ${dashFetching ? "animate-spin" : ""}`}
-          />
-          Refresh
-        </button>
-      </div>
+      <PageHeader
+        icon={Image}
+        title="Posterizarr"
+        actions={
+          <button
+            onClick={async () => {
+              setManualRefreshing(true);
+              try {
+                await Promise.all([
+                  refetchDash(),
+                  refetchScheduler(),
+                  refetchHistory(),
+                  refetchAssets(),
+                ]);
+              } finally {
+                setManualRefreshing(false);
+              }
+            }}
+            disabled={manualRefreshing}
+            className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <RefreshCw
+              className={`w-4 h-4 text-theme-primary ${manualRefreshing ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </button>
+        }
+      />
+
+      {/* Instance Tabs */}
+      <InstanceTabs
+        instances={instances}
+        activeTab={effectiveTab}
+        setActiveTab={setActiveTab}
+      />
 
       {/* Loading */}
       {dashLoading && !dashboard && (
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-theme-primary"></div>
+        <div className="space-y-4">
+          {/* Stat cards skeleton */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {[...Array(4)].map((_, i) => (
+              <div
+                key={i}
+                className="bg-theme-card border border-theme rounded-lg p-4"
+              >
+                <div className="animate-pulse space-y-2">
+                  <div className="h-3 bg-theme-hover rounded w-2/3" />
+                  <div className="h-7 bg-theme-hover rounded w-1/3" />
+                </div>
+              </div>
+            ))}
+          </div>
+          {/* Scheduler skeleton */}
+          <div className="bg-theme-card border border-theme rounded-xl p-5">
+            <div className="animate-pulse space-y-4">
+              <div className="h-5 bg-theme-hover rounded w-1/4" />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {[...Array(4)].map((_, i) => (
+                  <div key={i} className="h-16 bg-theme-hover rounded-lg" />
+                ))}
+              </div>
+              <div className="space-y-2">
+                {[...Array(3)].map((_, i) => (
+                  <div key={i} className="h-10 bg-theme-hover rounded" />
+                ))}
+              </div>
+            </div>
+          </div>
+          {/* Plex export skeleton */}
+          <div className="bg-theme-card border border-theme rounded-xl p-5">
+            <div className="animate-pulse space-y-3">
+              <div className="h-5 bg-theme-hover rounded w-1/4" />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {[...Array(4)].map((_, i) => (
+                  <div key={i} className="h-20 bg-theme-hover rounded-lg" />
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -223,475 +319,150 @@ export default function Posterizarr() {
           {/* ── Stat Cards ── */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {/* Status */}
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md hover:border-theme-primary hover:bg-theme-primary/10 transition-all">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs text-theme-text-muted uppercase tracking-wider">
-                    Status
-                  </span>
-                  <p
-                    className={`text-2xl font-bold ${status.running ? "text-green-400" : "text-theme-text"}`}
-                  >
-                    {status.running ? "Running" : "Idle"}
-                  </p>
-                </div>
-                <div
-                  className={`p-2 rounded-lg ${status.running ? "bg-green-500/10" : "bg-theme-text-muted/10"}`}
-                >
-                  {status.running ? (
-                    <Play className="w-5 h-5 text-green-400" />
-                  ) : (
-                    <Pause className="w-5 h-5 text-theme-text-muted" />
-                  )}
-                </div>
-              </div>
-            </div>
+            <StatCard
+              label="Status"
+              value={status.running ? "Running" : "Idle"}
+              icon={status.running ? Play : Pause}
+              color={status.running ? "green-500" : "cyan-500"}
+            />
 
             {/* Version */}
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md hover:border-theme-primary hover:bg-theme-primary/10 transition-all">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs text-theme-text-muted uppercase tracking-wider">
-                    Version
-                  </span>
-                  <p className="text-2xl font-bold text-theme-text">
-                    {version.local || "—"}
-                  </p>
-                </div>
-                <div
-                  className={`p-2 rounded-lg ${version.is_update_available ? "bg-yellow-500/10" : "bg-green-500/10"}`}
-                >
-                  {version.is_update_available ? (
-                    <ArrowUpCircle className="w-5 h-5 text-yellow-400" />
-                  ) : (
-                    <CheckCircle className="w-5 h-5 text-green-400" />
-                  )}
-                </div>
-              </div>
-              {version.is_update_available && (
-                <p className="text-xs text-yellow-400 mt-1">
-                  Update: {version.remote}
-                </p>
-              )}
-            </div>
+            <StatCard
+              label={
+                version.is_update_available ? (
+                  <>Version · Update: {version.remote}</>
+                ) : (
+                  "Version"
+                )
+              }
+              value={version.local || "—"}
+              icon={version.is_update_available ? ArrowUpCircle : CheckCircle}
+              color={version.is_update_available ? "yellow-500" : "blue-500"}
+            />
 
             {/* Next Run */}
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md hover:border-theme-primary hover:bg-theme-primary/10 transition-all">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs text-theme-text-muted uppercase tracking-wider">
-                    Next Run
-                  </span>
-                  <p className="text-lg font-bold text-theme-text">
-                    {formatTimestamp(
-                      schedulerStatus.next_run || scheduler?.next_run,
-                    )}
-                  </p>
-                </div>
-                <div className="p-2 rounded-lg bg-theme-primary/10">
-                  <Calendar className="w-5 h-5 text-theme-primary" />
-                </div>
-              </div>
-            </div>
+            <StatCard
+              label="Next Run"
+              value={formatTimestamp(
+                schedulerStatus.next_run || scheduler?.next_run,
+              )}
+              icon={Calendar}
+              color="indigo-500"
+            />
 
             {/* Last Run */}
-            <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md hover:border-theme-primary hover:bg-theme-primary/10 transition-all">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs text-theme-text-muted uppercase tracking-wider">
-                    Last Run
-                  </span>
-                  <p className="text-lg font-bold text-theme-text">
-                    {historyItems.length > 0
-                      ? formatTimestamp(historyItems[0]?.timestamp)
-                      : formatTimestamp(scheduler?.last_run)}
-                  </p>
-                </div>
-                <div className="p-2 rounded-lg bg-theme-text-muted/10">
-                  <Timer className="w-5 h-5 text-theme-text-muted" />
-                </div>
-              </div>
-              {historyItems.length > 0 &&
-                historyItems[0]?.runtime_formatted && (
-                  <p className="text-xs text-theme-text-muted mt-1">
-                    Duration: {historyItems[0].runtime_formatted}
-                  </p>
-                )}
-            </div>
+            <StatCard
+              label={
+                historyItems.length > 0 &&
+                historyItems[0]?.runtime_formatted ? (
+                  <>Last Run · {historyItems[0].runtime_formatted}</>
+                ) : (
+                  "Last Run"
+                )
+              }
+              value={
+                historyItems.length > 0
+                  ? formatTimestamp(historyItems[0]?.timestamp)
+                  : formatTimestamp(scheduler?.last_run)
+              }
+              icon={Timer}
+              color="amber-500"
+            />
           </div>
-
-          {/* ── Scheduler ── */}
-          <div className="bg-theme-card border border-theme rounded-xl overflow-hidden shadow-lg">
-            <div className="bg-theme-primary/10 border-b border-theme px-4 py-3 flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-theme-primary" />
-              <h3 className="text-lg font-semibold text-theme-text">
-                Scheduler
-              </h3>
-              <span
-                className={`ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${
-                  scheduler?.enabled || schedulerStatus.enabled
-                    ? "bg-green-500/20 text-green-400 border-green-500/30"
-                    : "bg-red-500/20 text-red-400 border-red-500/30"
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    scheduler?.enabled || schedulerStatus.enabled
-                      ? "bg-green-400 animate-pulse"
-                      : "bg-red-400"
-                  }`}
-                />
-                {scheduler?.enabled || schedulerStatus.enabled
-                  ? "Active"
-                  : "Inactive"}
-              </span>
-            </div>
-
-            {/* Info grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-0 border-b border-theme">
-              <AssetCounter
-                label="Timezone"
-                value={scheduler?.timezone || "—"}
-                isText
-              />
-              <AssetCounter
-                label="Last Run"
-                value={formatTimestamp(scheduler?.last_run)}
-                isText
-              />
-              <AssetCounter
-                label="Next Run"
-                value={formatTimestamp(
-                  scheduler?.next_run || schedulerStatus.next_run,
-                )}
-                isText
-              />
-              <AssetCounter
-                label="Executing"
-                value={scheduler?.is_executing ? "Yes" : "No"}
-                isText
-              />
-            </div>
-
-            {/* Schedules & Jobs as table */}
-            {(schedules.length > 0 || activeJobs.length > 0) && (
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="bg-theme-primary-80 border-b border-theme-primary">
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                        Type
-                      </th>
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                        Name
-                      </th>
-                      <th className="text-right py-3 px-4 text-sm font-semibold text-black">
-                        Time
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {schedules.map((s, i) => (
-                      <tr
-                        key={`s-${i}`}
-                        className="group border-b border-theme last:border-b-0 hover:bg-theme-primary-10 transition-colors"
-                      >
-                        <td className="px-3 py-2.5">
-                          <span className="px-2 py-0.5 bg-theme-hover/50 border border-theme rounded-md text-[10px] font-medium text-theme-text-muted">
-                            Schedule
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span className="text-sm font-bold text-theme-text group-hover:text-theme-primary transition-colors">
-                            {s.description || "Scheduled Run"}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 text-right">
-                          <span className="text-xs font-bold text-theme-primary font-mono group-hover:text-theme-primary transition-colors">
-                            {s.time}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                    {activeJobs.map((job, i) => (
-                      <tr
-                        key={`j-${i}`}
-                        className="group border-b border-theme last:border-b-0 hover:bg-theme-primary-10 transition-colors"
-                      >
-                        <td className="px-3 py-2.5">
-                          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-gradient-to-br from-green-500/20 to-green-500/10 text-green-400 border border-green-500/30 shadow-sm shadow-green-500/20">
-                            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                            <span className="text-[11px] font-semibold">
-                              Active Job
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span className="text-sm font-bold text-theme-text group-hover:text-theme-primary transition-colors">
-                            {job.name}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 text-right">
-                          <span className="text-xs font-bold text-theme-text font-mono whitespace-nowrap group-hover:text-theme-primary transition-colors">
-                            {formatTimestamp(job.next_run)}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* ── Plex Export ── */}
-          {plexExport?.success && (
-            <div className="bg-theme-card border border-theme rounded-xl overflow-hidden shadow-lg">
-              <div className="bg-theme-primary/10 border-b border-theme px-4 py-3 flex items-center gap-2">
-                <Film className="w-5 h-5 text-theme-primary" />
-                <h3 className="text-lg font-semibold text-theme-text">
-                  Plex Export
-                </h3>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-0">
-                <AssetCounter
-                  label="Total Runs"
-                  value={plexStatistics.total_runs}
-                />
-                <AssetCounter
-                  label="Library Records"
-                  value={plexStatistics.total_library_records}
-                />
-                <AssetCounter
-                  label="Episode Records"
-                  value={plexStatistics.total_episode_records}
-                />
-                <AssetCounter
-                  label="Latest Run"
-                  value={formatTimestamp(plexStatistics.latest_run)}
-                  isText
-                />
-              </div>
-            </div>
-          )}
-
-          {/* ── Assets Stats ── */}
-          {assetsStats?.success && (
-            <div className="bg-theme-card border border-theme rounded-xl overflow-hidden shadow-lg">
-              <div className="bg-theme-primary/10 border-b border-theme px-4 py-3 flex items-center gap-2">
-                <Layers className="w-5 h-5 text-theme-primary" />
-                <h3 className="text-lg font-semibold text-theme-text">
-                  Asset Statistics
-                </h3>
-                <span className="ml-2 px-2 py-0.5 bg-theme-primary/20 text-theme-primary text-xs font-medium rounded-full">
-                  {(stats.posters || 0) +
-                    (stats.backgrounds || 0) +
-                    (stats.seasons || 0) +
-                    (stats.titlecards || 0)}{" "}
-                  assets
-                </span>
-              </div>
-              {/* Summary counters */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-0 border-b border-theme">
-                <AssetCounter label="Posters" value={stats.posters} />
-                <AssetCounter label="Backgrounds" value={stats.backgrounds} />
-                <AssetCounter label="Seasons" value={stats.seasons} />
-                <AssetCounter label="Title Cards" value={stats.titlecards} />
-                <AssetCounter
-                  label="Total Size"
-                  value={formatBytes(stats.total_size)}
-                  isText
-                />
-              </div>
-              {/* Folders table */}
-              {assetFolders.length > 0 && (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="bg-theme-primary-80 border-b border-theme-primary">
-                        <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                          Library
-                        </th>
-                        <th className="text-right py-3 px-4 text-sm font-semibold text-black">
-                          Posters
-                        </th>
-                        <th className="text-right py-3 px-4 text-sm font-semibold text-black">
-                          Files
-                        </th>
-                        <th className="text-right py-3 px-4 text-sm font-semibold text-black">
-                          Size
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {assetFolders.map((folder, i) => (
-                        <tr
-                          key={i}
-                          className="group border-b border-theme last:border-b-0 hover:bg-theme-primary-10 transition-colors"
-                        >
-                          <td className="px-3 py-2.5">
-                            <div className="flex items-center gap-2.5">
-                              <FolderOpen className="w-4 h-4 text-theme-primary flex-shrink-0" />
-                              <span className="text-sm font-bold text-theme-text group-hover:text-theme-primary transition-colors">
-                                {folder.name}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5 text-right">
-                            <span className="text-xs font-bold text-theme-text font-mono group-hover:text-theme-primary transition-colors">
-                              {folder.poster_count ?? "—"}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-right">
-                            <span className="text-xs font-bold text-theme-text font-mono group-hover:text-theme-primary transition-colors">
-                              {folder.files?.toLocaleString() ?? "—"}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-right">
-                            <span className="text-xs font-bold text-theme-text font-mono group-hover:text-theme-primary transition-colors">
-                              {formatBytes(folder.size)}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
 
           {/* ── Runtime History ── */}
           {historyItems.length > 0 && (
-            <div className="bg-theme-card border border-theme rounded-xl overflow-hidden shadow-lg">
-              <div className="bg-theme-primary/10 border-b border-theme px-4 py-3 flex items-center gap-2">
+            <div className="bg-theme-card rounded-xl border border-theme shadow-lg overflow-hidden">
+              <div className="px-4 py-3 flex items-center gap-2">
                 <Clock className="w-5 h-5 text-theme-primary" />
-                <h3 className="text-lg font-semibold text-theme-text">
+                <h3 className="text-base font-semibold text-theme-text">
                   Runtime History
                 </h3>
                 {history?.total != null && (
-                  <span className="ml-2 px-2 py-0.5 bg-theme-primary/20 text-theme-primary text-xs font-medium rounded-full">
+                  <span className="ml-auto text-xs text-theme-text-muted">
+                    Last {Math.min(historyItems.length, history.total)} of{" "}
                     {history.total} runs
                   </span>
                 )}
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="bg-theme-primary-80 border-b border-theme-primary">
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                        Date
-                      </th>
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                        Time
-                      </th>
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                        Mode
-                      </th>
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-black">
-                        Duration
-                      </th>
-                      <th className="text-right py-3 px-4 text-sm font-semibold text-black">
-                        Images
-                      </th>
-                      <th className="text-right py-3 px-4 text-sm font-semibold text-black hidden sm:table-cell">
-                        Errors
-                      </th>
-                      <th className="text-right py-3 px-4 text-sm font-semibold text-black">
-                        Status
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {historyItems.map((item, i) => {
-                      const isSuccess =
-                        item.status === "completed" ||
-                        item.status === "success";
-                      return (
-                        <tr
-                          key={item.id || i}
-                          className="group border-b border-theme last:border-b-0 hover:bg-theme-primary-10 transition-colors"
+              <div className="p-4 space-y-2">
+                {historyItems.map((item, i) => {
+                  const isSuccess =
+                    item.status === "completed" || item.status === "success";
+                  const modeBadge =
+                    item.mode === "scheduled"
+                      ? "bg-blue-500/15 text-blue-400 border-blue-500/30"
+                      : item.mode === "manual"
+                        ? "bg-purple-500/15 text-purple-400 border-purple-500/30"
+                        : "bg-yellow-500/15 text-yellow-400 border-yellow-500/30";
+                  return (
+                    <div
+                      key={item.id || i}
+                      className="bg-theme-hover border border-theme rounded-lg px-4 py-3"
+                    >
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        {isSuccess ? (
+                          <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                        ) : (
+                          <XCircle className="w-4 h-4 text-red-400 shrink-0" />
+                        )}
+                        <span className="inline-flex items-center px-2 py-0.5 text-xs font-mono rounded-md border border-theme bg-theme-card text-theme-text-muted">
+                          {formatTime(item.timestamp)}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full border lowercase ${modeBadge}`}
                         >
-                          <td className="px-3 py-2.5">
-                            <span className="text-sm font-bold text-theme-text whitespace-nowrap group-hover:text-theme-primary transition-colors">
-                              {formatDate(item.timestamp)}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <span className="text-sm font-bold text-theme-text whitespace-nowrap group-hover:text-theme-primary transition-colors">
-                              {formatTime(item.timestamp)}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            {item.mode === "scheduled" ? (
-                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-gradient-to-br from-blue-500/20 to-blue-500/10 text-blue-400 border border-blue-500/30 shadow-sm shadow-blue-500/20">
-                                <Calendar className="w-3 h-3" />
-                                <span className="text-[11px] font-semibold capitalize">
-                                  Scheduled
-                                </span>
-                              </div>
-                            ) : item.mode === "manual" ? (
-                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-gradient-to-br from-purple-500/20 to-purple-500/10 text-purple-400 border border-purple-500/30 shadow-sm shadow-purple-500/20">
-                                <Play className="w-3 h-3" />
-                                <span className="text-[11px] font-semibold capitalize">
-                                  Manual
-                                </span>
-                              </div>
-                            ) : (
-                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-gradient-to-br from-yellow-500/20 to-yellow-500/10 text-yellow-400 border border-yellow-500/30 shadow-sm shadow-yellow-500/20">
-                                <span className="text-[11px] font-semibold capitalize">
-                                  {item.mode || "—"}
-                                </span>
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <span className="text-xs font-bold text-theme-text font-mono whitespace-nowrap group-hover:text-theme-primary transition-colors">
-                              {item.runtime_formatted || "—"}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-right">
-                            <span className="text-xs font-bold text-theme-text font-mono group-hover:text-theme-primary transition-colors">
-                              {item.total_images ?? "—"}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-right hidden sm:table-cell">
-                            <span
-                              className={`text-xs font-bold font-mono ${
-                                item.errors > 0
-                                  ? "text-red-400"
-                                  : "text-theme-text-muted"
-                              }`}
-                            >
-                              {item.errors ?? "—"}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-right">
-                            <div
-                              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border shadow-sm ${
-                                isSuccess
-                                  ? "bg-gradient-to-br from-green-500/20 to-green-500/10 text-green-400 border-green-500/30 shadow-green-500/20"
-                                  : "bg-gradient-to-br from-red-500/20 to-red-500/10 text-red-400 border-red-500/30 shadow-red-500/20"
-                              }`}
-                            >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full ${
-                                  isSuccess
-                                    ? "bg-green-400 animate-pulse"
-                                    : "bg-red-400"
-                                }`}
-                              />
-                              <span className="text-[11px] font-semibold capitalize whitespace-nowrap">
-                                {item.status || "unknown"}
-                              </span>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                          {item.mode === "scheduled" && (
+                            <Calendar className="w-3 h-3" />
+                          )}
+                          {item.mode === "manual" && (
+                            <Play className="w-3 h-3" />
+                          )}
+                          {item.mode || "—"}
+                        </span>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full border ${
+                            isSuccess
+                              ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                              : "bg-red-500/15 text-red-400 border-red-500/30"
+                          }`}
+                        >
+                          {item.status || "unknown"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-4 flex-wrap pl-6 text-xs text-theme-text-muted font-mono">
+                        <span>{formatDate(item.timestamp)}</span>
+                        <span>
+                          <Timer className="inline w-3 h-3 mr-1 -mt-0.5" />
+                          {item.runtime_formatted || "—"}
+                        </span>
+                        <span>
+                          <Image className="inline w-3 h-3 mr-1 -mt-0.5" />
+                          {item.total_images ?? "—"} images
+                        </span>
+                        {item.errors > 0 && (
+                          <span className="text-red-400">
+                            <XCircle className="inline w-3 h-3 mr-1 -mt-0.5" />
+                            {item.errors} errors
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+            </div>
+          )}
+          {/* ── History empty state ── */}
+          {historyItems.length === 0 && (
+            <div className="bg-theme-card rounded-xl border border-theme shadow-lg p-12 text-center">
+              <Clock className="w-16 h-16 mx-auto text-theme-text-muted/50 mb-4" />
+              <h3 className="text-lg font-semibold text-theme-text mb-2">
+                No Runtime History
+              </h3>
+              <p className="text-theme-text-muted max-w-md mx-auto">
+                Once Posterizarr completes a run, the history will appear here.
+              </p>
             </div>
           )}
         </>
@@ -739,6 +510,76 @@ function AssetCounter({ label, value, isText = false }) {
       <p className="text-[10px] text-theme-text-muted uppercase tracking-wider mt-0.5">
         {label}
       </p>
+    </div>
+  );
+}
+
+/* ── Mini stat card with icon badge (Scheduler / Exports / Assets) ── */
+function MiniStatCard({
+  icon: Icon,
+  label,
+  value,
+  accent = "primary",
+  isText = false,
+}) {
+  const accents = {
+    primary: {
+      bg: "bg-theme-primary/10",
+      text: "text-theme-primary",
+      border: "border-theme-primary/30",
+    },
+    green: {
+      bg: "bg-green-500/10",
+      text: "text-green-400",
+      border: "border-green-500/30",
+    },
+    blue: {
+      bg: "bg-blue-500/10",
+      text: "text-blue-400",
+      border: "border-blue-500/30",
+    },
+    purple: {
+      bg: "bg-purple-500/10",
+      text: "text-purple-400",
+      border: "border-purple-500/30",
+    },
+    amber: {
+      bg: "bg-amber-500/10",
+      text: "text-amber-400",
+      border: "border-amber-500/30",
+    },
+    rose: {
+      bg: "bg-rose-500/10",
+      text: "text-rose-400",
+      border: "border-rose-500/30",
+    },
+  };
+  const a = accents[accent] || accents.primary;
+  const display =
+    value != null
+      ? isText
+        ? value
+        : typeof value === "number"
+          ? value.toLocaleString()
+          : value
+      : "—";
+  return (
+    <div className="group flex items-center gap-3 p-3 rounded-lg bg-theme-hover border border-theme hover:border-theme-primary hover:shadow-md transition-all">
+      <div
+        className={`p-2 rounded-lg ${a.bg} ${a.text} border ${a.border} shrink-0`}
+      >
+        <Icon className="w-4 h-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] uppercase tracking-wider text-theme-text-muted truncate">
+          {label}
+        </p>
+        <p
+          className={`font-bold text-theme-text truncate group-hover:text-theme-primary transition-colors ${isText ? "text-sm" : "text-lg"}`}
+        >
+          {display}
+        </p>
+      </div>
     </div>
   );
 }

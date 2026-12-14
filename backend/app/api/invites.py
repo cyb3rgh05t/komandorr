@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, HTTPException, status, Depends, Query
 from typing import List, Optional, overload, Literal
 from datetime import datetime, timezone, timedelta
 from sqlalchemy import func
@@ -20,6 +20,7 @@ from app.database import db, InviteDB, PlexUserDB, PlexStatsDB
 from app.utils.logger import logger
 from app.middleware.auth import require_auth
 from app.config import settings
+from app.services.notifications import notification_service
 from app.utils.plex_invite import (
     check_plexapi_available,
     get_plex_libraries,
@@ -31,18 +32,43 @@ from app.utils.plex_invite import (
 router = APIRouter(prefix="/api/invites", tags=["invites"])
 
 
-def get_plex_config_from_settings():
-    """Get Plex configuration from settings (config.json)"""
+def get_plex_config_from_settings(instance_id: Optional[str] = None):
+    """Get Plex configuration from settings, optionally for a specific instance"""
+    from app.api.plex import load_plex_config
+
+    if instance_id:
+        return load_plex_config(instance_id)
+
+    # Fallback: load first instance
+    return load_plex_config()
+
+
+def get_default_instance_id() -> Optional[str]:
+    """Instance that legacy records (plex_instance_id = NULL) belong to."""
+    from app.api.plex import get_sync_instance_id
     from app.config import settings
 
-    if not settings.PLEX_SERVER_URL or not settings.PLEX_SERVER_TOKEN:
-        return None
+    instances = settings.PLEX_INSTANCES or []
+    sync_id = get_sync_instance_id()
+    if sync_id and any(i.get("id") == sync_id for i in instances):
+        return sync_id
+    return instances[0].get("id") if instances else None
 
-    return {
-        "url": settings.PLEX_SERVER_URL,
-        "token": settings.PLEX_SERVER_TOKEN,
-        "server_name": settings.PLEX_SERVER_NAME or "Plex Server",
-    }
+
+def instance_filter_clause(model, instance_id: str):
+    """SQL clause matching records of an instance; legacy NULL rows map to the default instance."""
+    clause = model.plex_instance_id == instance_id
+    if instance_id == get_default_instance_id():
+        clause = clause | model.plex_instance_id.is_(None)
+    return clause
+
+
+def resolve_server_name(plex_instance_id: Optional[str]) -> str:
+    """Server name of the invite's own instance (default instance for legacy invites)."""
+    config = get_plex_config_from_settings(
+        str(plex_instance_id) if plex_instance_id else None
+    )
+    return config["server_name"] if config else "Plex Server"
 
 
 def generate_invite_code(length: int = 8) -> str:
@@ -81,7 +107,7 @@ def db_invite_to_pydantic(
     if db_invite.usage_limit and db_invite.used_count >= db_invite.usage_limit:
         is_exhausted = True
 
-    logger.info(f"Creating invite model for: {plex_server}")
+    logger.debug(f"Creating invite model for: {plex_server}")
 
     base_data = {
         "id": db_invite.id,
@@ -100,6 +126,7 @@ def db_invite_to_pydantic(
         "is_expired": is_expired,
         "is_exhausted": is_exhausted,
         "plex_server": plex_server,
+        "plex_instance_id": db_invite.plex_instance_id,
     }
 
     if include_users:
@@ -115,6 +142,7 @@ def db_invite_to_pydantic(
                 last_seen=u.last_seen,
                 expires_at=u.expires_at,
                 is_active=u.is_active,
+                plex_instance_id=u.plex_instance_id,
             )
             for u in db_invite.users
         ]
@@ -127,7 +155,7 @@ def db_invite_to_pydantic(
             if result.is_exhausted
             else f"{result.used_count}/{usage_limit_str} uses"
         )
-        logger.info(
+        logger.debug(
             f"Invite created successfully:\n"
             f"  Code: {result.code}\n"
             f"  Server: {result.plex_server}\n"
@@ -138,14 +166,14 @@ def db_invite_to_pydantic(
 
         # Log user details if any
         if users:
-            logger.info(f"  Registered users:")
+            logger.debug(f"  Registered users:")
             for user in users:
                 status = "Active" if user.is_active else "Inactive"
-                logger.info(f"    - {user.username} ({user.email}) | {status}")
+                logger.debug(f"    - {user.username} ({user.email}) | {status}")
 
         return result
 
-    logger.info(f"✅ Invite '{db_invite.code}' created for {plex_server}")
+    logger.debug(f"Invite '{db_invite.code}' created for {plex_server}")
     return Invite(**base_data)
 
 
@@ -275,18 +303,31 @@ async def create_invite(
                 allow_channels=invite_data.allow_channels,
                 plex_home=invite_data.plex_home,
                 libraries=invite_data.libraries,
+                plex_instance_id=invite_data.plex_instance_id,
             )
 
             session.add(db_invite)
             session.commit()
             session.refresh(db_invite)
 
-            logger.info(f"Created invite {code} by {username}")
+            logger.info(
+                f"Created invite {code} by {username} for instance {invite_data.plex_instance_id}"
+            )
 
-            # Get Plex server name from config
-            from app.config import settings
+            # Get Plex server name from the target instance
+            plex_config = get_plex_config_from_settings(invite_data.plex_instance_id)
+            plex_server = plex_config["server_name"] if plex_config else "Plex Server"
 
-            plex_server = settings.PLEX_SERVER_NAME or "Plex Server"
+            # Send notification
+            try:
+                await notification_service.notify_invite_created(
+                    code=code,
+                    created_by=username,
+                    server_name=plex_server,
+                    usage_limit=invite_data.usage_limit,
+                )
+            except Exception:
+                pass
 
             return db_invite_to_pydantic(db_invite, plex_server=plex_server)
 
@@ -303,14 +344,16 @@ async def create_invite(
 
 @router.get("/")
 async def list_invites(
-    include_inactive: bool = False, username: str = Depends(require_auth)
+    include_inactive: bool = False,
+    instance_id: Optional[str] = Query(None),
+    username: str = Depends(require_auth),
 ) -> List[InviteWithUsers]:
-    """List all invites"""
+    """List all invites, optionally filtered by Plex instance"""
     try:
         session = db.get_session()
         try:
-            # Get Plex server name from settings
-            plex_config = get_plex_config_from_settings()
+            # Get Plex server name for the requested instance
+            plex_config = get_plex_config_from_settings(instance_id)
             plex_server = plex_config["server_name"] if plex_config else "Plex Server"
             logger.info(f"Using Plex server name: {plex_server}")
 
@@ -318,6 +361,10 @@ async def list_invites(
 
             if not include_inactive:
                 query = query.filter_by(is_active=True)
+
+            # Filter by instance if specified
+            if instance_id:
+                query = query.filter(instance_filter_clause(InviteDB, instance_id))
 
             invites = query.order_by(InviteDB.created_at.desc()).all()
 
@@ -367,7 +414,11 @@ async def list_invites(
                                     continue
 
             return [
-                db_invite_to_pydantic(inv, include_users=True, plex_server=plex_server)
+                db_invite_to_pydantic(
+                    inv,
+                    include_users=True,
+                    plex_server=resolve_server_name(inv.plex_instance_id),
+                )
                 for inv in invites
             ]
 
@@ -383,10 +434,19 @@ async def list_invites(
 
 
 @router.get("/plex/config")
-async def get_plex_config(username: str = Depends(require_auth)):
+async def get_plex_config(
+    username: str = Depends(require_auth),
+    instance_id: Optional[str] = Query(None),
+):
     """Get Plex server configuration and available libraries"""
     try:
-        plex_config = get_plex_config_from_settings()
+        from app.api.plex import load_plex_config
+
+        plex_config = (
+            load_plex_config(instance_id)
+            if instance_id
+            else get_plex_config_from_settings()
+        )
 
         if not plex_config:
             return {
@@ -426,43 +486,53 @@ async def get_plex_config(username: str = Depends(require_auth)):
 
 
 @router.get("/stats", response_model=InviteStatsResponse)
-async def get_invite_stats(username: str = Depends(require_auth)):
-    """Get invite statistics"""
+async def get_invite_stats(
+    instance_id: Optional[str] = Query(None),
+    username: str = Depends(require_auth),
+):
+    """Get invite statistics, optionally filtered by Plex instance"""
     try:
         session = db.get_session()
         try:
             now = datetime.now(timezone.utc).replace(tzinfo=None)
 
-            total_invites = session.query(InviteDB).count()
+            def _instance_filter(query, model):
+                if instance_id:
+                    return query.filter(instance_filter_clause(model, instance_id))
+                return query
+
+            total_invites = _instance_filter(session.query(InviteDB), InviteDB).count()
 
             # Active invites: is_active=True AND not expired AND not exhausted
-            active_invites = (
-                session.query(InviteDB)
-                .filter(
+            active_invites = _instance_filter(
+                session.query(InviteDB).filter(
                     InviteDB.is_active == True,
                     (InviteDB.expires_at.is_(None)) | (InviteDB.expires_at > now),
                     (InviteDB.usage_limit.is_(None))
                     | (InviteDB.used_count < InviteDB.usage_limit),
-                )
-                .count()
-            )
+                ),
+                InviteDB,
+            ).count()
 
-            total_users = session.query(PlexUserDB).count()
-            active_users = session.query(PlexUserDB).filter_by(is_active=True).count()
+            total_users = _instance_filter(
+                session.query(PlexUserDB), PlexUserDB
+            ).count()
+            active_users = _instance_filter(
+                session.query(PlexUserDB).filter_by(is_active=True), PlexUserDB
+            ).count()
 
-            # Calculate used up invites (where used_count >= usage_limit and usage_limit is not null)
-            used_up_invites = (
-                session.query(InviteDB)
-                .filter(
+            # Calculate used up invites
+            used_up_invites = _instance_filter(
+                session.query(InviteDB).filter(
                     InviteDB.usage_limit.isnot(None),
                     InviteDB.used_count >= InviteDB.usage_limit,
-                )
-                .count()
-            )
+                ),
+                InviteDB,
+            ).count()
 
-            # Calculate total redemptions (sum of all used_count)
+            # Calculate total redemptions
             total_redemptions = (
-                session.query(InviteDB)
+                _instance_filter(session.query(InviteDB), InviteDB)
                 .with_entities(func.sum(InviteDB.used_count))
                 .scalar()
                 or 0
@@ -501,8 +571,10 @@ async def get_invite(invite_id: int, username: str = Depends(require_auth)):
                     status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found"
                 )
 
-            # Get Plex server name from settings
-            plex_config = get_plex_config_from_settings()
+            # Get Plex server name from the invite's instance
+            plex_config = get_plex_config_from_settings(
+                str(db_invite.plex_instance_id) if db_invite.plex_instance_id else None
+            )
             plex_server = plex_config["server_name"] if plex_config else "Plex Server"
 
             return db_invite_to_pydantic(
@@ -549,8 +621,10 @@ async def update_invite(
 
             logger.info(f"Updated invite {db_invite.code} by {username}")
 
-            # Get Plex server name from settings
-            plex_config = get_plex_config_from_settings()
+            # Get Plex server name from the invite's instance
+            plex_config = get_plex_config_from_settings(
+                str(db_invite.plex_instance_id) if db_invite.plex_instance_id else None
+            )
             plex_server = plex_config["server_name"] if plex_config else "Plex Server"
 
             return db_invite_to_pydantic(db_invite, plex_server=plex_server)
@@ -666,8 +740,10 @@ async def validate_invite(code: str):
                 )
 
             # Get Plex server name from config
-            # Get Plex server name from settings
-            plex_config = get_plex_config_from_settings()
+            # Get Plex server name from the invite's instance
+            plex_config = get_plex_config_from_settings(
+                str(db_invite.plex_instance_id) if db_invite.plex_instance_id else None
+            )
             server_name = plex_config["server_name"] if plex_config else "Plex Server"
 
             return ValidateInviteResponse(
@@ -735,8 +811,10 @@ async def redeem_invite(request: RedeemInviteRequest):
                     detail="This email has already been invited and is currently active",
                 )
 
-            # Get Plex config from settings
-            plex_config = get_plex_config_from_settings()
+            # Get Plex config from the invite's instance
+            plex_config = get_plex_config_from_settings(
+                str(db_invite.plex_instance_id) if db_invite.plex_instance_id else None
+            )
             if not plex_config:
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -765,6 +843,7 @@ async def redeem_invite(request: RedeemInviteRequest):
                 logger.info(f"Reactivating previously removed user: {request.email}")
                 existing_user.is_active = True  # type: ignore
                 existing_user.invite_id = db_invite.id  # type: ignore
+                existing_user.plex_instance_id = db_invite.plex_instance_id  # type: ignore
                 existing_user.created_at = datetime.now(timezone.utc).replace(tzinfo=None)  # type: ignore
                 plex_user = existing_user
             else:
@@ -772,6 +851,7 @@ async def redeem_invite(request: RedeemInviteRequest):
                 plex_user = PlexUserDB(
                     email=request.email.lower(),
                     invite_id=db_invite.id,
+                    plex_instance_id=db_invite.plex_instance_id,
                     username=None,  # Will be populated when user accepts invite
                     plex_id=None,  # Will be populated when user accepts invite
                     thumb=None,  # Will be populated when user accepts invite
@@ -830,6 +910,20 @@ async def redeem_invite(request: RedeemInviteRequest):
 
             logger.info(f"User {request.email} redeemed invite {db_invite.code}")
 
+            # Send notifications
+            try:
+                server_name = plex_config.get("server_name", "") if plex_config else ""
+                await notification_service.notify_invite_redeemed(
+                    code=str(db_invite.code),
+                    email=str(request.email),
+                    server_name=server_name,
+                )
+                await notification_service.notify_user_added(
+                    email=str(request.email), server_name=server_name
+                )
+            except Exception:
+                pass
+
             return {
                 "success": True,
                 "message": f"Successfully invited to Plex! Check {request.email} for the invitation email.",
@@ -844,6 +938,7 @@ async def redeem_invite(request: RedeemInviteRequest):
                     last_seen=plex_user.last_seen,  # type: ignore
                     expires_at=plex_user.expires_at,  # type: ignore
                     is_active=plex_user.is_active,  # type: ignore
+                    plex_instance_id=plex_user.plex_instance_id,  # type: ignore
                 ),
             }
 
@@ -861,14 +956,23 @@ async def redeem_invite(request: RedeemInviteRequest):
 
 
 @router.get("/users", response_model=List[PlexUser])
-async def list_plex_users(username: str = Depends(require_auth)):
-    """List all Plex users created via invites"""
+async def list_plex_users(
+    instance_id: Optional[str] = Query(None),
+    username: str = Depends(require_auth),
+):
+    """List all Plex users created via invites, optionally filtered by instance"""
     try:
         session = db.get_session()
         try:
-            users = (
-                session.query(PlexUserDB).order_by(PlexUserDB.created_at.desc()).all()
-            )
+            query = session.query(PlexUserDB)
+
+            if instance_id:
+                query = query.filter(
+                    (PlexUserDB.plex_instance_id == instance_id)
+                    | (PlexUserDB.plex_instance_id.is_(None))
+                )
+
+            db_users = query.order_by(PlexUserDB.created_at.desc()).all()
 
             users = [
                 PlexUser(
@@ -882,9 +986,12 @@ async def list_plex_users(username: str = Depends(require_auth)):
                     last_seen=u.last_seen,  # type: ignore
                     expires_at=u.expires_at,  # type: ignore
                     is_active=u.is_active,  # type: ignore
+                    plex_instance_id=u.plex_instance_id,  # type: ignore
                 )
-                for u in users
+                for u in db_users
             ]
+
+            return users
 
         finally:
             session.close()
@@ -916,8 +1023,10 @@ async def refresh_user_info(user_id: int, username: str = Depends(require_auth))
                     status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
                 )
 
-            # Get Plex config
-            plex_config = get_plex_config_from_settings()
+            # Get Plex config from the user's instance
+            plex_config = get_plex_config_from_settings(
+                str(db_user.plex_instance_id) if db_user.plex_instance_id else None
+            )
             if not plex_config:
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -960,6 +1069,7 @@ async def refresh_user_info(user_id: int, username: str = Depends(require_auth))
                 last_seen=db_user.last_seen,  # type: ignore
                 expires_at=db_user.expires_at,  # type: ignore
                 is_active=db_user.is_active,  # type: ignore
+                plex_instance_id=db_user.plex_instance_id,  # type: ignore
             )
 
         finally:
@@ -990,8 +1100,10 @@ async def delete_user(user_id: int, username: str = Depends(require_auth)):
 
             user_email = db_user.email
 
-            # Get Plex config
-            plex_config = get_plex_config_from_settings()
+            # Get Plex config from the user's instance
+            plex_config = get_plex_config_from_settings(
+                str(db_user.plex_instance_id) if db_user.plex_instance_id else None
+            )
 
             # Remove user from Plex server
             if plex_config and user_email:
@@ -1013,6 +1125,15 @@ async def delete_user(user_id: int, username: str = Depends(require_auth)):
             session.commit()
 
             logger.info(f"Deleted user {user_email} by {username}")
+
+            # Send notification
+            try:
+                server_name = plex_config.get("server_name", "") if plex_config else ""
+                await notification_service.notify_user_removed(
+                    email=str(user_email), server_name=server_name, removed_by=username
+                )
+            except Exception:
+                pass
 
             # Check if this was the last user for this invite
             # If so, automatically delete the invite as well
@@ -1179,6 +1300,13 @@ async def check_expired_invites():
                                 logger.info(
                                     f"Removed expired user {user_email} from Plex"
                                 )
+                                # Send notification
+                                try:
+                                    await notification_service.notify_user_removed(
+                                        email=user_email, removed_by="Auto-Expiry"
+                                    )
+                                except Exception:
+                                    pass
                                 # Delete the user record
                                 session.delete(user)
                             else:

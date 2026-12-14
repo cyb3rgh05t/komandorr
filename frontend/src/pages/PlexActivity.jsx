@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "../context/ToastContext";
+import InstanceTabs, { useInstanceTabs } from "../components/InstanceTabs";
 import {
   Video,
   Play,
@@ -17,6 +18,8 @@ import {
   Search,
 } from "lucide-react";
 import { api } from "@/services/api";
+import PageHeader from "@/components/PageHeader";
+import StatCard from "@/components/StatCard";
 
 const StateBadge = ({ state }) => {
   const { t } = useTranslation();
@@ -323,17 +326,32 @@ const PlexActivity = () => {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+
+  // Fetch Plex instances
+  const { data: instancesData } = useQuery({
+    queryKey: ["plex-instances"],
+    queryFn: () => api.get("/plex/instances"),
+    staleTime: 30000,
+    refetchInterval: 30000,
+  });
+  const { effectiveTab, setActiveTab, instances } =
+    useInstanceTabs(instancesData);
 
   // Fetch sessions with auto-refresh using React Query
   const { data, isLoading, isError, error, isFetching } = useQuery({
-    queryKey: ["plex-sessions"],
+    queryKey: ["plex-sessions", effectiveTab],
     queryFn: async () => {
-      const response = await api.get("/plex/sessions");
+      const params = effectiveTab
+        ? `?instance_id=${encodeURIComponent(effectiveTab)}`
+        : "";
+      const response = await api.get(`/plex/sessions${params}`);
       return response;
     },
     refetchInterval: 5000, // Auto-refresh every 5 seconds
     staleTime: 3000,
     placeholderData: (previousData) => previousData,
+    enabled: instances.length > 0 || !instancesData,
   });
 
   const sessions = data?.sessions || [];
@@ -342,7 +360,9 @@ const PlexActivity = () => {
 
   const handleRefresh = async () => {
     try {
-      await queryClient.invalidateQueries({ queryKey: ["plex-sessions"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["plex-sessions", effectiveTab],
+      });
       toast.success(t("vodActivity.refreshSuccess", "Sessions refreshed"));
     } catch (err) {
       toast.error(t("vodActivity.refreshError", "Failed to refresh sessions"));
@@ -407,115 +427,98 @@ const PlexActivity = () => {
       )}
 
       {/* Search Bar, Live Indicator & Refresh Button */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4">
-        <div className="relative w-full sm:w-auto sm:min-w-[300px]">
-          <Search
-            className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
-            size={18}
-          />
-          <input
-            type="text"
-            placeholder={t(
-              "vodStreams.searchPlaceholder",
-              "Search sessions...",
-            )}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 text-sm bg-theme-card border-2 border-theme rounded-lg text-theme-text placeholder-theme-text-muted transition-colors focus:outline-none focus:border-theme-primary"
-          />
-        </div>
+      <PageHeader
+        icon={Activity}
+        title={t("nav.vodActivity", "VoD Activity")}
+        actions={
+          <>
+            <div className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-theme-card border border-theme rounded-lg">
+              <span className="relative flex h-3 w-3">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+              </span>
+              <span className="text-xs sm:text-sm font-medium text-theme-text">
+                {t("vodStreams.live", "Live")}
+              </span>
+            </div>
+            <button
+              onClick={async () => {
+                setManualRefreshing(true);
+                try {
+                  await handleRefresh();
+                } finally {
+                  setManualRefreshing(false);
+                }
+              }}
+              disabled={manualRefreshing}
+              className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <RefreshCw
+                size={16}
+                className={`text-theme-primary transition-transform duration-500 ${
+                  manualRefreshing ? "animate-spin" : ""
+                }`}
+              />
+              <span className="text-xs sm:text-sm">
+                {manualRefreshing
+                  ? t("common.refreshing", "Refreshing")
+                  : t("common.refresh")}
+              </span>
+            </button>
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
+                size={18}
+              />
+              <input
+                type="text"
+                placeholder={t(
+                  "vodStreams.searchPlaceholder",
+                  "Search sessions...",
+                )}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 text-sm bg-theme-card border-2 border-theme rounded-lg text-theme-text placeholder-theme-text-muted transition-colors focus:outline-none focus:border-theme-primary"
+              />
+            </div>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
-          <div className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-theme-card border border-theme rounded-lg flex-1 sm:flex-initial justify-center">
-            <span className="relative flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
-            </span>
-            <span className="text-xs sm:text-sm font-medium text-theme-text">
-              {t("vodStreams.live", "Live")}
-            </span>
-          </div>
-          <button
-            onClick={handleRefresh}
-            disabled={isFetching}
-            className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex-1 sm:flex-initial"
-          >
-            <RefreshCw
-              size={16}
-              className={`text-theme-primary transition-transform duration-500 ${
-                isFetching ? "animate-spin" : ""
-              }`}
-            />
-            <span className="text-xs sm:text-sm">
-              {isFetching
-                ? t("common.refreshing", "Refreshing")
-                : t("common.refresh")}
-            </span>
-          </button>
-        </div>
-      </div>
+      {/* Instance Tabs */}
+      <InstanceTabs
+        instances={instances}
+        activeTab={effectiveTab}
+        setActiveTab={setActiveTab}
+      />
 
       {/* Stats Overview */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-4">
-        <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-theme-primary hover:bg-theme-primary/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Server className="w-3 h-3 text-theme-primary" />
-                {t("vodActivity.stats.totalSessions", "Total")}
-              </p>
-              <p className="text-2xl font-bold text-theme-text mt-1">
-                {totalSessions}
-              </p>
-            </div>
-            <Users className="w-8 h-8 text-theme-primary" />
-          </div>
-        </div>
-
-        <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-green-500/50 hover:bg-green-500/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Play className="w-3 h-3 text-green-500" />
-                {t("vodActivity.stats.playing", "Playing")}
-              </p>
-              <p className="text-2xl font-bold text-green-500 mt-1">
-                {playingSessions}
-              </p>
-            </div>
-            <Play className="w-8 h-8 text-green-500" />
-          </div>
-        </div>
-
-        <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-orange-500/50 hover:bg-orange-500/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Pause className="w-3 h-3 text-orange-500" />
-                {t("vodActivity.stats.paused", "Paused")}
-              </p>
-              <p className="text-2xl font-bold text-orange-500 mt-1">
-                {pausedSessions}
-              </p>
-            </div>
-            <Pause className="w-8 h-8 text-orange-500" />
-          </div>
-        </div>
-
-        <div className="bg-theme-card border border-theme rounded-lg p-4 hover:shadow-md transition-all hover:border-cyan-500/50 hover:bg-cyan-500/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Cpu className="w-3 h-3 text-cyan-500" />
-                {t("vodActivity.stats.transcoding", "Transcoding")}
-              </p>
-              <p className="text-2xl font-bold text-cyan-500 mt-1">
-                {transcodingSessions}
-              </p>
-            </div>
-            <Cpu className="w-8 h-8 text-cyan-500" />
-          </div>
-        </div>
+        <StatCard
+          label={t("vodActivity.stats.totalSessions", "Total")}
+          value={totalSessions}
+          icon={Users}
+          color="theme-primary"
+          valueClass="text-theme-text"
+        />
+        <StatCard
+          label={t("vodActivity.stats.playing", "Playing")}
+          value={playingSessions}
+          icon={Play}
+          color="green-500"
+        />
+        <StatCard
+          label={t("vodActivity.stats.paused", "Paused")}
+          value={pausedSessions}
+          icon={Pause}
+          color="orange-500"
+        />
+        <StatCard
+          label={t("vodActivity.stats.transcoding", "Transcoding")}
+          value={transcodingSessions}
+          icon={Cpu}
+          color="cyan-500"
+        />
       </div>
 
       {/* Error State */}

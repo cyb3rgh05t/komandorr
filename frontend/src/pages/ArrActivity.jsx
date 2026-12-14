@@ -27,9 +27,39 @@ import {
   FolderUp,
 } from "lucide-react";
 import { arrActivityApi } from "../services/arrActivityApi";
+import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 
-const ActivityBadge = ({ status, t }) => {
+const ActivityBadge = ({ status, item, t }) => {
   const statusLower = (status || "").toLowerCase();
+  const trackedState = (item?.trackedDownloadState || "").toLowerCase();
+  const trackedStatus = (item?.trackedDownloadStatus || "").toLowerCase();
+
+  // Import-Blocker: "Downloaded - Unable to Import Automatically".
+  // State alone is enough for the terminal states; importpending is transient so
+  // we still require warning/error there. statusMessages populated on a completed
+  // item is also a stuck signal (Radarr writes the reason there).
+  const hasStatusMessages =
+    Array.isArray(item?.statusMessages) && item.statusMessages.length > 0;
+  const isTerminalStuckState =
+    trackedState === "importblocked" ||
+    trackedState === "importfailed" ||
+    trackedState === "failedpending";
+  const isImportBlocked =
+    isTerminalStuckState ||
+    ((trackedStatus === "warning" || trackedStatus === "error") &&
+      trackedState === "importpending");
+
+  // Completed-but-old (>5min) → stuck
+  const isCompletedBase =
+    (statusLower.includes("complet") &&
+      (item?.sizeleft === 0 || item?.sizeleft == null)) ||
+    trackedState === "importpending";
+  const fiveMinutesAgo = Date.now() - 5 * 60 * 1000;
+  const addedTime = item?.added ? new Date(item.added).getTime() : 0;
+  const isOldCompleted =
+    isCompletedBase && addedTime && addedTime < fiveMinutesAgo;
+  const isStuckByMessage = hasStatusMessages && isCompletedBase;
 
   const styles = {
     downloading: {
@@ -46,6 +76,11 @@ const ActivityBadge = ({ status, t }) => {
       icon: CheckCircle,
       className: "bg-green-500/20 text-green-400 border border-green-500/30",
       label: "Completed",
+    },
+    stuck: {
+      icon: AlertCircle,
+      className: "bg-red-500/20 text-red-400 border border-red-500/30",
+      label: "Stuck",
     },
     warning: {
       icon: AlertCircle,
@@ -65,7 +100,9 @@ const ActivityBadge = ({ status, t }) => {
   };
 
   let style;
-  if (statusLower.includes("download")) {
+  if (isImportBlocked || isOldCompleted || isStuckByMessage) {
+    style = styles.stuck;
+  } else if (statusLower.includes("download")) {
     style = styles.downloading;
   } else if (statusLower.includes("import")) {
     style = styles.importing;
@@ -150,6 +187,7 @@ export default function ArrActivity() {
 
   const {
     data: queueData,
+    isLoading: isInitialLoading,
     refetch: refetchQueue,
     isFetching: isFetchingQueue,
   } = useQuery({
@@ -190,6 +228,7 @@ export default function ArrActivity() {
     "komandorr_arrHistory_pageSize",
     10,
   );
+  const [activeHistoryInstance, setActiveHistoryInstance] = useState(null);
 
   const {
     data: historyData,
@@ -211,12 +250,66 @@ export default function ArrActivity() {
   const enabledInstances = instancesList.filter((i) => i.enabled);
   const enabledCount = enabledInstances.length;
   const totalInstances = instancesList.length;
-  const sonarrTotalQueue = instancesList
-    .filter((i) => i.type === "sonarr")
-    .reduce((sum, i) => sum + (i.records?.length || 0), 0);
-  const radarrTotalQueue = instancesList
-    .filter((i) => i.type === "radarr")
-    .reduce((sum, i) => sum + (i.records?.length || 0), 0);
+
+  // Per-type queue counts EXCLUDE stuck items — queue = actually downloading/waiting.
+  // Stuck / Active counts across all enabled instances. Mirrors ActivityBadge logic
+  // and Sidebar/DashboardPageCharts (see AGENTS.md §8.3).
+  const { stuckCount, activeCount, sonarrTotalQueue, radarrTotalQueue } =
+    useMemo(() => {
+      let stuck = 0;
+      let active = 0;
+      let sonarrQueue = 0;
+      let radarrQueue = 0;
+      const fiveMinutesAgo = Date.now() - 5 * 60 * 1000;
+      instancesList.forEach((inst) => {
+        (inst.records || []).forEach((r) => {
+          const statusLower = (r?.status || "").toLowerCase();
+          const trackedState = (r?.trackedDownloadState || "").toLowerCase();
+          const trackedStatus = (r?.trackedDownloadStatus || "").toLowerCase();
+          const hasStatusMessages =
+            Array.isArray(r?.statusMessages) && r.statusMessages.length > 0;
+          const isTerminalStuckState =
+            trackedState === "importblocked" ||
+            trackedState === "importfailed" ||
+            trackedState === "failedpending";
+          const isCompletedBase =
+            (statusLower.includes("complet") &&
+              (r?.sizeleft === 0 || r?.sizeleft == null)) ||
+            trackedState === "importpending";
+          const isImportBlocked =
+            isTerminalStuckState ||
+            ((trackedStatus === "warning" || trackedStatus === "error") &&
+              trackedState === "importpending") ||
+            (hasStatusMessages && isCompletedBase);
+          const addedTime = r?.added ? new Date(r.added).getTime() : 0;
+          const isOldCompleted =
+            isCompletedBase && addedTime && addedTime < fiveMinutesAgo;
+          const isStuck = isImportBlocked || isOldCompleted;
+
+          if (inst.enabled && isStuck) stuck += 1;
+          else if (
+            inst.enabled &&
+            (statusLower.includes("download") ||
+              statusLower.includes("import") ||
+              statusLower.includes("queued"))
+          ) {
+            active += 1;
+          }
+
+          // Per-type queue: items that are NOT stuck (i.e. actually downloading/waiting)
+          if (!isStuck) {
+            if (inst.type === "sonarr") sonarrQueue += 1;
+            else if (inst.type === "radarr") radarrQueue += 1;
+          }
+        });
+      });
+      return {
+        stuckCount: stuck,
+        activeCount: active,
+        sonarrTotalQueue: sonarrQueue,
+        radarrTotalQueue: radarrQueue,
+      };
+    }, [instancesList]);
 
   const refreshAll = async () => {
     setIsRefreshing(true);
@@ -294,30 +387,46 @@ export default function ArrActivity() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-sm">
             <thead>
-              <tr className="bg-theme-primary-80 border-b border-theme-primary">
-                <th className="text-left py-3 px-4 font-semibold text-black">
-                  {t("arrActivity.title", "Title")}
+              <tr className="border-b border-theme-primary">
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("arrActivity.title", "Title")}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 font-semibold text-black">
-                  {t("arrActivity.quality", "Quality")}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("arrActivity.quality", "Quality")}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 font-semibold text-black">
-                  {t("arrActivity.status", "Status")}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("arrActivity.status", "Status")}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 font-semibold text-black">
-                  {t("arrActivity.size", "Size")}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("arrActivity.size", "Size")}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 font-semibold text-black">
-                  {t("arrActivity.timeLeft", "Time Left")}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("arrActivity.timeLeft", "Time Left")}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 font-semibold text-black">
-                  {t("arrActivity.protocol", "Protocol")}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("arrActivity.protocol", "Protocol")}
+                  </span>
                 </th>
-                <th className="text-left py-3 px-4 font-semibold text-black">
-                  {t("arrActivity.client", "Client")}
+                <th className="text-left py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("arrActivity.client", "Client")}
+                  </span>
                 </th>
-                <th className="text-right py-3 px-4 font-semibold text-black">
-                  {t("arrActivity.progress", "Progress")}
+                <th className="text-right py-3 px-2">
+                  <span className="text-xs font-semibold text-theme-primary uppercase tracking-wider">
+                    {t("arrActivity.progress", "Progress")}
+                  </span>
                 </th>
               </tr>
             </thead>
@@ -378,7 +487,7 @@ export default function ArrActivity() {
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <ActivityBadge status={item.status} t={t} />
+                      <ActivityBadge status={item.status} item={item} t={t} />
                     </td>
                     <td className="py-3 px-4">
                       <div className="text-theme-text">
@@ -457,119 +566,132 @@ export default function ArrActivity() {
       )}
 
       {/* Header Controls */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-theme-text-muted" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-theme-card border border-theme rounded-lg py-2.5 pl-10 pr-3 text-sm text-theme-text placeholder:text-theme-text-muted focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary"
-            placeholder={t("common.search", "Search...")}
-          />
+      <PageHeader
+        icon={Download}
+        title={t("nav.arrActivity", "Downloads")}
+        actions={
+          <>
+            <button
+              onClick={refreshAll}
+              disabled={isRefreshing}
+              className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <RefreshCcw
+                size={16}
+                className={`text-theme-primary transition-transform duration-500 ${
+                  isRefreshing ? "animate-spin" : ""
+                }`}
+              />
+              <span className="text-xs sm:text-sm">
+                {isRefreshing
+                  ? t("common.refreshing", "Refreshing")
+                  : t("common.refresh", "Refresh")}
+              </span>
+            </button>
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-theme-text-muted" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full bg-theme-card border border-theme rounded-lg py-2.5 pl-10 pr-3 text-sm text-theme-text placeholder:text-theme-text-muted focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary"
+                placeholder={t("common.search", "Search...")}
+              />
+            </div>
+          </>
+        }
+      />
+
+      {/* Loading Skeleton */}
+      {isInitialLoading && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            {[...Array(4)].map((_, i) => (
+              <div
+                key={i}
+                className="bg-theme-card border border-theme rounded-lg p-4"
+              >
+                <div className="animate-pulse space-y-2">
+                  <div className="h-3 bg-theme-hover rounded w-2/3" />
+                  <div className="h-7 bg-theme-hover rounded w-1/3" />
+                </div>
+              </div>
+            ))}
+          </div>
+          {[...Array(2)].map((_, i) => (
+            <div
+              key={i}
+              className="bg-theme-card border border-theme rounded-xl p-4"
+            >
+              <div className="animate-pulse space-y-3">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="h-5 bg-theme-hover rounded w-1/4" />
+                  <div className="h-4 bg-theme-hover rounded w-16" />
+                </div>
+                <div className="space-y-2">
+                  {[...Array(4)].map((_, j) => (
+                    <div key={j} className="h-10 bg-theme-hover rounded" />
+                  ))}
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
-        <button
-          onClick={refreshAll}
-          disabled={
-            isRefreshing ||
-            isFetchingQueue ||
-            isFetchingStatus ||
-            isFetchingSystem ||
-            isFetchingHistory
-          }
-          className="flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <RefreshCcw
-            size={16}
-            className={`text-theme-primary transition-transform duration-500 ${
-              isRefreshing ||
-              isFetchingQueue ||
-              isFetchingStatus ||
-              isFetchingSystem ||
-              isFetchingHistory
-                ? "animate-spin"
-                : ""
-            }`}
-          />
-          <span className="text-xs sm:text-sm">
-            {isRefreshing ||
-            isFetchingQueue ||
-            isFetchingStatus ||
-            isFetchingSystem ||
-            isFetchingHistory
-              ? t("common.refreshing", "Refreshing")
-              : t("common.refresh", "Refresh")}
-          </span>
-        </button>
-      </div>
+      )}
 
       {/* Summary Cards */}
-      {activeTab !== "history" && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="relative bg-theme-card border border-theme rounded-lg p-4 transition-all hover:shadow-md hover:bg-purple-500/10 hover:border-purple-500/50">
-            <div className="flex items-center justify-between">
-              <div className="text-left">
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Tv className="w-3 h-3 text-purple-500" />
-                  Sonarr
-                </p>
-                <p className="text-2xl font-bold text-purple-500 mt-1">
-                  {sonarrTotalQueue}
-                </p>
-              </div>
-              <Tv className="w-8 h-8 text-purple-500" />
-            </div>
-          </div>
-
-          <div className="relative bg-theme-card border border-theme rounded-lg p-4 transition-all hover:shadow-md hover:bg-blue-500/10 hover:border-blue-500/50">
-            <div className="flex items-center justify-between">
-              <div className="text-left">
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Film className="w-3 h-3 text-blue-500" />
-                  Radarr
-                </p>
-                <p className="text-2xl font-bold text-blue-500 mt-1">
-                  {radarrTotalQueue}
-                </p>
-              </div>
-              <Film className="w-8 h-8 text-blue-500" />
-            </div>
-          </div>
-
-          <div className="relative bg-theme-card border border-theme rounded-lg p-4 transition-all hover:shadow-md hover:bg-green-500/10 hover:border-green-500/50">
-            <div className="flex items-center justify-between">
-              <div className="text-left">
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Download className="w-3 h-3 text-green-500" />
-                  {t("arrActivity.totalQueue", "Total Queue")}
-                </p>
-                <p className="text-2xl font-bold text-green-500 mt-1">
-                  {sonarrTotalQueue + radarrTotalQueue}
-                </p>
-              </div>
-              <Download className="w-8 h-8 text-green-500" />
-            </div>
-          </div>
-
-          <div className="relative bg-theme-card border border-theme rounded-lg p-4 transition-all hover:shadow-md hover:bg-orange-500/10 hover:border-orange-500/50">
-            <div className="flex items-center justify-between">
-              <div className="text-left">
-                <p className="text-xs font-medium text-theme-text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Server className="w-3 h-3 text-orange-500" />
-                  {t("arrActivity.services", "Services")}
-                </p>
-                <p className="text-2xl font-bold text-orange-500 mt-1">
-                  {enabledCount}/{totalInstances || 0}
-                </p>
-              </div>
-              <Server className="w-8 h-8 text-orange-500" />
-            </div>
-          </div>
+      {!isInitialLoading && activeTab !== "history" && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+          <StatCard
+            label="Sonarr"
+            value={sonarrTotalQueue}
+            icon={Tv}
+            color="purple-500"
+            active={activeTab === "tvshows"}
+            onClick={() => setSearchParams({ tab: "tvshows" })}
+          />
+          <StatCard
+            label="Radarr"
+            value={radarrTotalQueue}
+            icon={Film}
+            color="blue-500"
+            active={activeTab === "movies"}
+            onClick={() => setSearchParams({ tab: "movies" })}
+          />
+          <StatCard
+            label={t("arrActivity.totalQueue", "Total Queue")}
+            value={sonarrTotalQueue + radarrTotalQueue}
+            icon={Download}
+            color="green-500"
+            onClick={() => setSearchParams({ tab: "tvshows" })}
+          />
+          <StatCard
+            label={t("arrActivity.active", "Active")}
+            value={activeCount}
+            icon={Download}
+            color="emerald-500"
+            onClick={() => setSearchParams({ tab: "tvshows" })}
+          />
+          <StatCard
+            label={t("arrActivity.stuck", "Stuck")}
+            value={stuckCount}
+            icon={AlertCircle}
+            color="red-500"
+            onClick={() => setSearchParams({ tab: "tvshows" })}
+          />
+          <StatCard
+            label={t("arrActivity.services", "Services")}
+            value={`${enabledCount}/${totalInstances || 0}`}
+            icon={Server}
+            color="orange-500"
+            to="/settings?tab=arr"
+          />
         </div>
       )}
 
       {/* Instance Queues - Filtered by Tab */}
-      {activeTab !== "history" &&
+      {!isInitialLoading &&
+        activeTab !== "history" &&
         filteredInstances
           .filter((inst) => {
             if (!inst.enabled) return false;
@@ -596,7 +718,7 @@ export default function ArrActivity() {
               <div key={inst.id}>
                 {inst.error ? (
                   <div className="bg-theme-card rounded-xl border border-theme shadow-lg overflow-hidden">
-                    <div className="bg-theme-primary/10 border-b border-theme px-4 py-3">
+                    <div className="bg-theme-primary/10 px-4 py-3">
                       <div className="flex items-center gap-2">
                         {isSonarr ? (
                           <Tv className="w-5 h-5 text-theme-primary" />
@@ -852,6 +974,19 @@ export default function ArrActivity() {
             (inst) => inst.enabled,
           );
 
+          // Auto-select first instance if none selected or current is gone
+          const currentId = activeHistoryInstance;
+          const validIds = filteredHistoryInstances.map((i) => i.id);
+          const selectedId =
+            currentId && validIds.includes(currentId)
+              ? currentId
+              : validIds[0] || null;
+
+          if (selectedId && selectedId !== currentId) {
+            // defer state update
+            setTimeout(() => setActiveHistoryInstance(selectedId), 0);
+          }
+
           const getEventIcon = (eventType) => {
             const et = (eventType || "").toLowerCase();
             if (et.includes("grab"))
@@ -941,92 +1076,148 @@ export default function ArrActivity() {
             );
           }
 
-          return filteredHistoryInstances.map((inst) => {
-            const records = inst.records || [];
-            const totalRecords = inst.totalRecords || records.length;
-            const isSonarr = inst.type === "sonarr";
+          const activeInst = filteredHistoryInstances.find(
+            (i) => i.id === selectedId,
+          );
 
-            // Filter by search
-            const filteredRecords = normalizedSearch
-              ? records.filter((r) => {
-                  const haystack =
-                    `${r.sourceTitle || ""} ${r.downloadClient || ""} ${r.indexer || ""} ${r.eventType || ""}`.toLowerCase();
-                  return haystack.includes(normalizedSearch);
-                })
-              : records;
+          return (
+            <div className="space-y-4">
+              {/* Active Instance Content */}
+              {activeInst &&
+                (() => {
+                  const records = activeInst.records || [];
+                  const totalRecords =
+                    activeInst.totalRecords || records.length;
+                  const isSonarr = activeInst.type === "sonarr";
 
-            return (
-              <div key={inst.id}>
-                <div className="bg-theme-card rounded-xl border border-theme shadow-lg overflow-hidden">
-                  {/* Header */}
-                  <div className="bg-theme-primary/10 border-b border-theme px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      {isSonarr ? (
-                        <Tv className="w-5 h-5 text-theme-primary" />
-                      ) : (
-                        <Film className="w-5 h-5 text-theme-primary" />
-                      )}
-                      <h3 className="text-lg font-semibold text-theme-text">
-                        {inst.name}
-                      </h3>
-                      <span className="ml-2 px-2 py-0.5 bg-theme-primary/20 text-theme-primary text-xs font-medium rounded-full">
-                        {totalRecords} records
-                      </span>
-                    </div>
-                  </div>
+                  const filteredRecords = normalizedSearch
+                    ? records.filter((r) => {
+                        const haystack =
+                          `${r.sourceTitle || ""} ${r.downloadClient || ""} ${r.indexer || ""} ${r.eventType || ""}`.toLowerCase();
+                        return haystack.includes(normalizedSearch);
+                      })
+                    : records;
 
-                  {inst.error ? (
-                    <div className="p-6">
-                      <div className="flex items-center gap-3 text-red-400">
-                        <AlertCircle className="w-5 h-5" />
-                        <div>
-                          <p className="font-medium">
-                            Unable to connect to {inst.name}
-                          </p>
-                          <p className="text-sm text-theme-text-muted mt-1">
-                            {inst.error}
-                          </p>
-                        </div>
+                  // Aggregate event-type counts (use filtered records so the
+                  // cards reflect what is visible in the table)
+                  const eventCounts = filteredRecords.reduce(
+                    (acc, r) => {
+                      const et = (r.eventType || "").toLowerCase();
+                      if (et.includes("grab")) acc.grabbed += 1;
+                      else if (et.includes("import") || et.includes("download"))
+                        acc.imported += 1;
+                      else if (et.includes("fail")) acc.failed += 1;
+                      else acc.other += 1;
+                      return acc;
+                    },
+                    { grabbed: 0, imported: 0, failed: 0, other: 0 },
+                  );
+
+                  return (
+                    <div className="space-y-4">
+                      {/* History Summary Cards */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                        <StatCard
+                          label={
+                            filteredRecords.length !== totalRecords ? (
+                              <>
+                                {t("arrActivity.history.total", "Total")} · of{" "}
+                                {totalRecords}
+                              </>
+                            ) : (
+                              t("arrActivity.history.total", "Total")
+                            )
+                          }
+                          value={filteredRecords.length}
+                          icon={History}
+                          color="theme-primary"
+                        />
+
+                        <StatCard
+                          label={t("arrActivity.history.grabbed", "Grabbed")}
+                          value={eventCounts.grabbed}
+                          icon={FileDown}
+                          color="blue-500"
+                        />
+
+                        <StatCard
+                          label={t("arrActivity.history.imported", "Imported")}
+                          value={eventCounts.imported}
+                          icon={FolderUp}
+                          color="green-500"
+                        />
+
+                        <StatCard
+                          label={t("arrActivity.history.failed", "Failed")}
+                          value={eventCounts.failed}
+                          icon={XCircle}
+                          color="red-500"
+                        />
                       </div>
-                    </div>
-                  ) : filteredRecords.length === 0 ? (
-                    <div className="py-12 text-center text-theme-text-muted">
-                      <History className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                      <p>No history records</p>
-                    </div>
-                  ) : (
-                    <div className="overflow-hidden">
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[900px] text-sm">
-                          <thead>
-                            <tr className="bg-theme-primary-80 border-b border-theme-primary">
-                              <th className="text-left py-3 px-4 font-semibold text-black">
-                                {isSonarr ? "Series" : "Movie"}
-                              </th>
-                              {isSonarr && (
-                                <th className="text-left py-3 px-4 font-semibold text-black">
-                                  Episode
-                                </th>
-                              )}
-                              {isSonarr && (
-                                <th className="text-left py-3 px-4 font-semibold text-black">
-                                  Episode Title
-                                </th>
-                              )}
-                              <th className="text-left py-3 px-4 font-semibold text-black">
-                                Quality
-                              </th>
-                              <th className="text-left py-3 px-4 font-semibold text-black">
-                                Formats
-                              </th>
-                              <th className="text-right py-3 px-4 font-semibold text-black">
-                                Date
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
+
+                      {/* Instance Tabs */}
+                      <div className="inline-flex items-center bg-theme-card border border-theme rounded-xl p-1 gap-0.5">
+                        {filteredHistoryInstances.map((inst) => {
+                          const tabIsSonarr = inst.type === "sonarr";
+                          const TabIcon = tabIsSonarr ? Tv : Film;
+                          const tabIsActive = inst.id === selectedId;
+                          const tabRecordCount =
+                            inst.totalRecords || inst.records?.length || 0;
+
+                          return (
+                            <button
+                              key={inst.id}
+                              onClick={() => {
+                                setActiveHistoryInstance(inst.id);
+                                setHistoryPage(1);
+                              }}
+                              className={`flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 ${
+                                tabIsActive
+                                  ? "bg-theme-primary text-black shadow-md shadow-theme-primary/25"
+                                  : "text-theme-text-muted hover:text-theme-text hover:bg-theme-hover/60"
+                              }`}
+                            >
+                              <TabIcon size={14} />
+                              <span>{inst.name}</span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                                  tabIsActive
+                                    ? "bg-black/20 text-black"
+                                    : "bg-theme-hover text-theme-text-muted"
+                                }`}
+                              >
+                                {tabRecordCount}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="bg-theme-card rounded-xl border border-theme shadow-lg overflow-hidden">
+                        {activeInst.error ? (
+                          <div className="p-6">
+                            <div className="flex items-center gap-3 text-red-400">
+                              <AlertCircle className="w-5 h-5" />
+                              <div>
+                                <p className="font-medium">
+                                  Unable to connect to {activeInst.name}
+                                </p>
+                                <p className="text-sm text-theme-text-muted mt-1">
+                                  {activeInst.error}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        ) : filteredRecords.length === 0 ? (
+                          <div className="py-12 text-center text-theme-text-muted">
+                            <History className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                            <p>No history records</p>
+                          </div>
+                        ) : (
+                          <div className="p-4 space-y-2">
                             {filteredRecords.map((record, idx) => {
                               const evt = getEventIcon(record.eventType);
+                              const EvtIcon = evt.icon;
                               const seriesTitle = isSonarr
                                 ? record.series?.title ||
                                   record.sourceTitle ||
@@ -1036,156 +1227,129 @@ export default function ArrActivity() {
                                   "Unknown";
                               const episodeCode = record.episode
                                 ? `S${String(record.episode.seasonNumber || 0).padStart(2, "0")}E${String(record.episode.episodeNumber || 0).padStart(2, "0")}`
-                                : "—";
-                              const episodeTitle = record.episode?.title || "—";
-                              const customFormats =
-                                record.customFormats
-                                  ?.map((f) => f.name)
-                                  .join(", ") || "—";
-
+                                : null;
+                              const episodeTitle = record.episode?.title || "";
+                              const qualityName =
+                                record.quality?.quality?.name || "";
                               return (
-                                <tr
+                                <div
                                   key={record.id || idx}
-                                  className="group border-b border-theme last:border-b-0 hover:bg-theme-primary-10 transition-colors"
+                                  className="bg-theme-hover border border-theme rounded-lg px-4 py-3"
                                 >
-                                  <td className="py-3 px-4">
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      <div
-                                        className={`flex-shrink-0 inline-flex items-center justify-center w-5 h-5 rounded ${evt.bg} ${evt.color} border ${evt.border}`}
-                                        title={evt.label}
-                                      >
-                                        {(() => {
-                                          const EvtIcon = evt.icon;
-                                          return <EvtIcon size={11} />;
-                                        })()}
-                                      </div>
-                                      <span className="font-medium text-theme-text truncate max-w-[250px] group-hover:text-theme-primary transition-colors">
-                                        {seriesTitle}
-                                      </span>
+                                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                                    <div
+                                      className={`inline-flex items-center justify-center w-5 h-5 rounded ${evt.bg} ${evt.color} border ${evt.border} shrink-0`}
+                                      title={evt.label}
+                                    >
+                                      <EvtIcon size={11} />
                                     </div>
-                                  </td>
-                                  {isSonarr && (
-                                    <td className="py-3 px-4">
-                                      <span className="text-sm text-theme-text font-mono">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono rounded-md border border-theme bg-theme-card text-theme-text-muted">
+                                      <Clock className="w-3 h-3" />
+                                      {formatDate(record.date)}
+                                    </span>
+                                    {episodeCode && (
+                                      <span className="inline-flex items-center px-2 py-0.5 text-xs font-mono rounded-md border border-theme bg-theme-card text-theme-text">
                                         {episodeCode}
                                       </span>
-                                    </td>
-                                  )}
-                                  {isSonarr && (
-                                    <td className="py-3 px-4">
-                                      <span className="text-sm text-theme-text truncate max-w-[200px] block">
-                                        {episodeTitle}
-                                      </span>
-                                    </td>
-                                  )}
-                                  <td className="py-3 px-4">
-                                    <span className="text-sm text-theme-text">
-                                      {record.quality?.quality?.name || "—"}
-                                    </span>
-                                  </td>
-                                  <td className="py-3 px-4">
-                                    {customFormats !== "—" ? (
-                                      <div className="flex flex-wrap gap-1">
-                                        {record.customFormats.map((f, i) => (
-                                          <span
-                                            key={i}
-                                            className="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-400 border border-purple-500/30"
-                                          >
-                                            {f.name}
-                                          </span>
-                                        ))}
-                                      </div>
-                                    ) : (
-                                      <span className="text-xs text-theme-text-muted">
-                                        —
+                                    )}
+                                    {qualityName && (
+                                      <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full border bg-blue-500/15 text-blue-400 border-blue-500/30">
+                                        {qualityName}
                                       </span>
                                     )}
-                                  </td>
-                                  <td className="py-3 px-4 text-right">
-                                    <div className="flex items-center gap-1 justify-end">
-                                      <Clock className="w-3 h-3 text-theme-text-muted" />
-                                      <span className="text-sm text-theme-text whitespace-nowrap group-hover:text-theme-primary transition-colors">
-                                        {formatDate(record.date)}
+                                    {record.customFormats?.map((f, i) => (
+                                      <span
+                                        key={i}
+                                        className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full border bg-purple-500/15 text-purple-400 border-purple-500/30"
+                                      >
+                                        {f.name}
                                       </span>
-                                    </div>
-                                  </td>
-                                </tr>
+                                    ))}
+                                  </div>
+                                  <p className="text-sm font-medium text-theme-text truncate pl-7">
+                                    {seriesTitle}
+                                  </p>
+                                  {isSonarr && episodeTitle && (
+                                    <p className="text-xs text-theme-text-muted truncate pl-7">
+                                      {episodeTitle}
+                                    </p>
+                                  )}
+                                </div>
                               );
                             })}
-                          </tbody>
-                        </table>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  )}
-                </div>
 
-                {/* History Pagination */}
-                {totalRecords > historyPageSize && (
-                  <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-theme-card border border-theme rounded-xl p-5 shadow-sm">
-                    <div className="flex items-center gap-4">
-                      <div className="text-sm font-medium text-theme-text-muted">
-                        Page{" "}
-                        <span className="text-theme-text font-semibold">
-                          {historyPage}
-                        </span>{" "}
-                        of{" "}
-                        <span className="text-theme-text font-semibold">
-                          {Math.ceil(totalRecords / historyPageSize)}
-                        </span>{" "}
-                        ({totalRecords} total)
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm text-theme-text-muted">
-                          Per page:
-                        </span>
-                        <select
-                          value={historyPageSize}
-                          onChange={(e) => {
-                            setHistoryPageSize(Number(e.target.value));
-                            setHistoryPage(1);
-                          }}
-                          className="px-3 py-1.5 bg-theme-card border border-theme rounded-lg text-sm text-theme-text hover:border-theme-primary focus:outline-none focus:border-theme-primary transition-colors"
-                        >
-                          <option value="10">10</option>
-                          <option value="25">25</option>
-                          <option value="50">50</option>
-                          <option value="100">100</option>
-                        </select>
-                      </div>
+                      {/* History Pagination */}
+                      {totalRecords > historyPageSize && (
+                        <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-theme-card border border-theme rounded-xl p-5 shadow-sm">
+                          <div className="flex items-center gap-4">
+                            <div className="text-sm font-medium text-theme-text-muted">
+                              Page{" "}
+                              <span className="text-theme-text font-semibold">
+                                {historyPage}
+                              </span>{" "}
+                              of{" "}
+                              <span className="text-theme-text font-semibold">
+                                {Math.ceil(totalRecords / historyPageSize)}
+                              </span>{" "}
+                              ({totalRecords} total)
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-theme-text-muted">
+                                Per page:
+                              </span>
+                              <select
+                                value={historyPageSize}
+                                onChange={(e) => {
+                                  setHistoryPageSize(Number(e.target.value));
+                                  setHistoryPage(1);
+                                }}
+                                className="px-3 py-1.5 bg-theme-card border border-theme rounded-lg text-sm text-theme-text hover:border-theme-primary focus:outline-none focus:border-theme-primary transition-colors"
+                              >
+                                <option value="10">10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                              </select>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() =>
+                                setHistoryPage((p) => Math.max(1, p - 1))
+                              }
+                              disabled={historyPage === 1}
+                              className="p-2.5 bg-theme hover:bg-theme border border-theme hover:border-theme-primary rounded-lg text-theme-text hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow active:scale-95"
+                            >
+                              <ChevronLeft size={20} />
+                            </button>
+                            <button
+                              onClick={() =>
+                                setHistoryPage((p) =>
+                                  Math.min(
+                                    Math.ceil(totalRecords / historyPageSize),
+                                    p + 1,
+                                  ),
+                                )
+                              }
+                              disabled={
+                                historyPage >=
+                                Math.ceil(totalRecords / historyPageSize)
+                              }
+                              className="p-2.5 bg-theme-hover hover:bg-theme border border-theme hover:border-theme-primary rounded-lg text-theme-text hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow active:scale-95"
+                            >
+                              <ChevronRight size={20} />
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() =>
-                          setHistoryPage((p) => Math.max(1, p - 1))
-                        }
-                        disabled={historyPage === 1}
-                        className="p-2.5 bg-theme hover:bg-theme border border-theme hover:border-theme-primary rounded-lg text-theme-text hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow active:scale-95"
-                      >
-                        <ChevronLeft size={20} />
-                      </button>
-                      <button
-                        onClick={() =>
-                          setHistoryPage((p) =>
-                            Math.min(
-                              Math.ceil(totalRecords / historyPageSize),
-                              p + 1,
-                            ),
-                          )
-                        }
-                        disabled={
-                          historyPage >=
-                          Math.ceil(totalRecords / historyPageSize)
-                        }
-                        className="p-2.5 bg-theme-hover hover:bg-theme border border-theme hover:border-theme-primary rounded-lg text-theme-text hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow active:scale-95"
-                      >
-                        <ChevronRight size={20} />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          });
+                  );
+                })()}
+            </div>
+          );
         })()}
     </div>
   );

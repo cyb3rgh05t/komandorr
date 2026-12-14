@@ -8,6 +8,13 @@
   }
 }
 
+/* Hide a dashboard card slot entirely when its inner Card returned null
+   (i.e. the instance isn't configured). Keeps the responsive grid tight
+   instead of showing an empty placeholder tile. */
+.dashboard-card-slot:has(> .dashboard-card-content:empty) {
+  display: none;
+}
+
 /* Custom hover utilities - outside @layer to prevent Tailwind purging */
 .hover\:bg-theme-primary-10:hover {
   background-color: color-mix(
@@ -22,496 +29,35 @@
    ======================================== */
 
 :root {
-  /* Default Theme (Dark) */
-  --theme-primary: #7a7a7a;
-  --theme-primary-hover: rgba(255, 255, 255, 0.45);
-  --theme-accent: #282a2d;
-  --theme-bg: radial-gradient(
-    circle,
-    #3a3a3a,
-    #2d2d2d,
-    #202020,
-    #141414,
-    #000000
-  );
-  --theme-bg-dark: #000000;
-  --theme-bg-card: #252525;
-  --theme-bg-hover: #3a3a3a;
+  /* StreamNet palette: neutral dark grey + amber, shared with the Nimbus and StreamNet admin panels */
+  --theme-primary: #e5a209;
+  --theme-primary-hover: #f4bd3f;
+  --theme-accent: #f4bd3f;
+  --theme-bg: #1f1f1f;
+  --theme-bg-dark: #0f0f0f;
+  --theme-bg-card: #141414;
+  --theme-bg-hover: #292929;
   --theme-border: #3a3a3a;
-  --theme-text: #ddd;
-  --theme-text-muted: #999;
-  --theme-text-hover: #fff;
-
-  /* Extended Variables */
-  --button-color: #7a7a7a;
-  --button-color-hover: #9b9b9b;
-  --button-text: #eee;
-  --button-text-hover: #fff;
-  --link-color: #7a7a7a;
-  --link-color-hover: #fff;
-  --label-text-color: #000000;
-  --modal-bg-color: linear-gradient(
-    135deg,
-    #3a3a3a,
-    #2d2d2d,
-    #202020,
-    #141414,
-    #000000
-  );
-  --modal-header-color: linear-gradient(
-    135deg,
-    #3a3a3a,
-    #2d2d2d,
-    #202020,
-    #141414,
-    #000000
-  );
-  --modal-footer-color: linear-gradient(
-    135deg,
-    #3a3a3a,
-    #2d2d2d,
-    #202020,
-    #141414,
-    #000000
-  );
-  --drop-down-menu-bg: #2d2d2d;
-  --accent-color: 170, 170, 170;
-  --accent-color-hover: rgba(255, 255, 255, 0.45);
-  --arr-queue-color: #6b5;
-  --plex-poster-unwatched: #e5a00d;
-}
-
-/* Dark Theme */
-[data-theme="dark"] {
-  --theme-primary: rgb(170, 170, 170);
-  --theme-primary-hover: rgba(255, 255, 255, 0.45);
-  --theme-accent: #282a2d;
-  --theme-bg: radial-gradient(
-    circle,
-    #3a3a3a,
-    #2d2d2d,
-    #202020,
-    #141414,
-    #000000
-  );
-  --theme-bg-dark: #000000;
-  --theme-bg-card: #252525;
-  --theme-bg-hover: #3a3a3a;
-  --theme-border: #3a3a3a;
-  --theme-text: #ddd;
-  --theme-text-muted: #999;
-  --theme-text-hover: #fff;
-
-  /* Extended Variables */
-  --button-color: #7a7a7a;
-  --button-color-hover: #9b9b9b;
-  --button-text: #eee;
-  --button-text-hover: #fff;
-  --link-color: #7a7a7a;
-  --link-color-hover: #fff;
-  --label-text-color: #000000;
-  --modal-bg-color: linear-gradient(
-    135deg,
-    #3a3a3a,
-    #2d2d2d,
-    #202020,
-    #141414,
-    #000000
-  );
-  --modal-header-color: linear-gradient(
-    135deg,
-    #3a3a3a,
-    #2d2d2d,
-    #202020,
-    #141414,
-    #000000
-  );
-  --modal-footer-color: linear-gradient(
-    135deg,
-    #3a3a3a,
-    #2d2d2d,
-    #202020,
-    #141414,
-    #000000
-  );
-  --drop-down-menu-bg: #2d2d2d;
-  --accent-color: 170, 170, 170;
-  --accent-color-hover: rgba(255, 255, 255, 0.45);
-  --arr-queue-color: #6b5;
-  --plex-poster-unwatched: #e5a00d;
-}
-
-/* Plex Theme (explicit) */
-[data-theme="plex"] {
-  --theme-primary: #e5a00d;
-  --theme-primary-hover: #cc8f0c;
-  --theme-accent: #282a2d;
-  --theme-bg:
-    radial-gradient(
-      circle farthest-side at 0% 100%,
-      rgb(47, 47, 47) 0%,
-      rgba(47, 47, 47, 0) 100%
-    ),
-    radial-gradient(
-      circle farthest-side at 100% 100%,
-      rgb(63, 63, 63) 0%,
-      rgba(63, 63, 63, 0) 100%
-    ),
-    radial-gradient(
-      circle farthest-side at 100% 0%,
-      rgb(76, 76, 76) 0%,
-      rgba(76, 76, 76, 0) 100%
-    ),
-    radial-gradient(
-      circle farthest-side at 0% 0%,
-      rgb(58, 58, 58) 0%,
-      rgba(58, 58, 58, 0) 100%
-    ),
-    black;
-  --theme-bg-dark: #000000;
-  --theme-bg-card: #1a1a1a;
-  --theme-bg-hover: #2a2a2a;
-  --theme-border: #3a3a3a;
-  --theme-text: #dddddd;
-  --theme-text-muted: #999999;
+  --theme-text: #f5f5f5;
+  --theme-text-muted: #a3a3a3;
   --theme-text-hover: #ffffff;
 
   /* Extended Variables */
-  --button-color: #cc7b19;
-  --button-color-hover: #e59029;
-  --button-text: #eeeeee;
-  --button-text-hover: #ffffff;
-  --link-color: #e5a00d;
-  --link-color-hover: #ffffff;
-  --label-text-color: #333333;
-  --modal-bg-color: #282828;
-  --modal-header-color: #323232;
-  --modal-footer-color: #323232;
-  --drop-down-menu-bg: #191a1c;
-  --accent-color: 229, 160, 13;
-  --accent-color-hover: #ffc107;
-  --arr-queue-color: #27c24c;
-  --plex-poster-unwatched: #e5a00d;
-}
-
-/* Jellyfin Theme */
-[data-theme="jellyfin"] {
-  --theme-primary: #aa5cc3;
-  --theme-primary-hover: #9a4cb3;
-  --theme-accent: #00a4dc;
-  --theme-bg: #0b0b0f;
-  --theme-bg-dark: #0b0b0f;
-  --theme-bg-card: #1a1a24;
-  --theme-bg-hover: #252535;
-  --theme-border: #2a2a3a;
-  --theme-text: #e5f6fb;
-  --theme-text-muted: #8ca7b3;
-  --theme-text-hover: #ffffff;
-
-  /* Extended Variables */
-  --button-color: #aa5cc3;
-  --button-color-hover: #c77ddb;
-  --button-text: #e5f6fb;
-  --button-text-hover: #ffffff;
-  --link-color: #aa5cc3;
-  --link-color-hover: #c77ddb;
-  --label-text-color: #ffffff;
-  --modal-bg-color: #1a1a24;
-  --modal-header-color: #0f0f18;
-  --modal-footer-color: #0f0f18;
-  --drop-down-menu-bg: #0b0b0f;
-  --accent-color: 170, 92, 195;
-  --accent-color-hover: rgba(170, 92, 195, 0.8);
-  --arr-queue-color: #aa5cc3;
-  --plex-poster-unwatched: #aa5cc3;
-}
-
-/* Emby Theme */
-[data-theme="emby"] {
-  --theme-primary: #52b54b;
-  --theme-primary-hover: #469d40;
-  --theme-accent: #2c3e50;
-  --theme-bg: #1c1c1c;
-  --theme-bg-dark: #1c1c1c;
-  --theme-bg-card: #252525;
-  --theme-bg-hover: #2f2f2f;
-  --theme-border: #3a3a3a;
-  --theme-text: #ecf0f1;
-  --theme-text-muted: #95a5a6;
-  --theme-text-hover: #ffffff;
-
-  /* Extended Variables */
-  --button-color: #52b54b;
-  --button-color-hover: #469d40;
-  --button-text: #ecf0f1;
-  --button-text-hover: #ffffff;
-  --link-color: #52b54b;
-  --link-color-hover: #6ac963;
-  --label-text-color: #ffffff;
-  --modal-bg-color: #252525;
-  --modal-header-color: #1c1c1c;
-  --modal-footer-color: #1c1c1c;
-  --drop-down-menu-bg: #1c1c1c;
-  --accent-color: 82, 181, 75;
-  --accent-color-hover: rgba(82, 181, 75, 0.8);
-  --arr-queue-color: #52b54b;
-  --plex-poster-unwatched: #52b54b;
-}
-
-/* Mind Stone Theme */
-[data-theme="mind"] {
-  --theme-primary: #e1d500;
-  --theme-primary-hover: #c3b900;
-  --theme-accent: #fff200;
-  --theme-bg: #0d0400;
-  --theme-bg-dark: #000000;
-  --theme-bg-card: #1a1800;
-  --theme-bg-hover: rgba(51, 49, 0, 0.5);
-  --theme-border: rgba(228, 216, 0, 0.3);
-  --theme-text: #dddddd;
-  --theme-text-muted: #999999;
-  --theme-text-hover: #ffffff;
-
-  /* Extended Variables */
-  --button-color: #e1d500;
-  --button-color-hover: #c3b900;
-  --button-text: #000000;
-  --button-text-hover: #000000;
-  --link-color: #fff200;
-  --link-color-hover: #fff200cc;
-  --label-text-color: #000000;
-  --modal-bg-color: #1a1800;
-  --modal-header-color: #1a1800;
-  --modal-footer-color: #1a1800;
-  --drop-down-menu-bg: #1a1800;
-  --accent-color: 228, 216, 0;
-  --accent-color-hover: rgba(228, 216, 0, 0.8);
-  --arr-queue-color: #e1d500;
-  --plex-poster-unwatched: #e1d500;
-}
-
-/* Power Stone Theme */
-[data-theme="power"] {
-  --theme-primary: #a6288c;
-  --theme-primary-hover: #85096b;
-  --theme-accent: #df15b3;
-  --theme-bg: #0b0833;
-  --theme-bg-dark: #000000;
-  --theme-bg-card: #1a0028;
-  --theme-bg-hover: rgba(35, 0, 57, 0.5);
-  --theme-border: rgba(166, 40, 140, 0.3);
-  --theme-text: #dddddd;
-  --theme-text-muted: #999999;
-  --theme-text-hover: #ffffff;
-
-  /* Extended Variables */
-  --button-color: #85096b;
-  --button-color-hover: #85096bcc;
-  --button-text: #eeeeee;
-  --button-text-hover: #ffffff;
-  --link-color: #df15b3;
-  --link-color-hover: #ff00c8;
-  --label-text-color: #ffffff;
-  --modal-bg-color: #1a0028;
-  --modal-header-color: #1a0028;
-  --modal-footer-color: #1a0028;
-  --drop-down-menu-bg: #1a0028;
-  --accent-color: 166, 40, 140;
-  --accent-color-hover: rgba(166, 40, 140, 0.8);
-  --arr-queue-color: #d816ae;
-  --plex-poster-unwatched: #d816ae;
-}
-
-/* Reality Stone Theme */
-[data-theme="reality"] {
-  --theme-primary: #e80c0b;
-  --theme-primary-hover: #e80c0bcc;
-  --theme-accent: #e80c0b;
-  --theme-bg: #08000d;
-  --theme-bg-dark: #000000;
-  --theme-bg-card: #2a0000;
-  --theme-bg-hover: rgba(102, 5, 5, 0.5);
-  --theme-border: rgba(232, 12, 11, 0.3);
-  --theme-text: #dddddd;
-  --theme-text-muted: #999999;
-  --theme-text-hover: #ffffff;
-
-  /* Extended Variables */
-  --button-color: #e80c0b;
-  --button-color-hover: #e80c0bcc;
-  --button-text: #eeeeee;
-  --button-text-hover: #ffffff;
-  --link-color: #e80c0b;
-  --link-color-hover: rgba(232, 12, 11, 0.8);
-  --label-text-color: #ffffff;
-  --modal-bg-color: #2a0000;
-  --modal-header-color: #2a0000;
-  --modal-footer-color: #2a0000;
-  --drop-down-menu-bg: #2a0000;
-  --accent-color: 232, 12, 11;
-  --accent-color-hover: rgba(232, 12, 11, 0.8);
-  --arr-queue-color: #e80c0b;
-  --plex-poster-unwatched: #e80c0b;
-}
-
-/* Soul Stone Theme */
-[data-theme="soul"] {
-  --theme-primary: #ff9900;
-  --theme-primary-hover: #ff99cc;
-  --theme-accent: #ff9900;
-  --theme-bg: #3c0015;
-  --theme-bg-dark: #000000;
-  --theme-bg-card: #2a1000;
-  --theme-bg-hover: rgba(140, 64, 2, 0.5);
-  --theme-border: rgba(255, 153, 0, 0.3);
-  --theme-text: #dddddd;
-  --theme-text-muted: #999999;
-  --theme-text-hover: #ffffff;
-
-  /* Extended Variables */
-  --button-color: #ff9900;
-  --button-color-hover: #ff99cc;
-  --button-text: #eeeeee;
-  --button-text-hover: #ffffff;
-  --link-color: #ff9900;
-  --link-color-hover: rgba(255, 153, 0, 0.8);
-  --label-text-color: #ffffff;
-  --modal-bg-color: #2a1000;
-  --modal-header-color: #2a1000;
-  --modal-footer-color: #2a1000;
-  --drop-down-menu-bg: #2a1000;
-  --accent-color: 255, 153, 0;
-  --accent-color-hover: rgba(255, 153, 0, 0.8);
-  --arr-queue-color: #ff9900;
-  --plex-poster-unwatched: #880030;
-}
-
-/* Space Stone Theme */
-[data-theme="space"] {
-  --theme-primary: #0062ff;
-  --theme-primary-hover: #0062ffcc;
-  --theme-accent: #3d7eff;
-  --theme-bg: #020013;
-  --theme-bg-dark: #000000;
-  --theme-bg-card: #001a3d;
-  --theme-bg-hover: rgba(0, 57, 148, 0.5);
-  --theme-border: rgba(0, 98, 255, 0.3);
-  --theme-text: #dddddd;
-  --theme-text-muted: #999999;
-  --theme-text-hover: #ffffff;
-
-  /* Extended Variables */
-  --button-color: #0062ff;
-  --button-color-hover: #0062ffcc;
-  --button-text: #eeeeee;
-  --button-text-hover: #ffffff;
-  --link-color: #3d7eff;
-  --link-color-hover: #0062ff;
-  --label-text-color: #ffffff;
-  --modal-bg-color: #001a3d;
-  --modal-header-color: #001a3d;
-  --modal-footer-color: #001a3d;
-  --drop-down-menu-bg: #001a3d;
-  --accent-color: 0, 98, 255;
-  --accent-color-hover: rgba(0, 98, 255, 0.8);
-  --arr-queue-color: #0062ffcc;
-  --plex-poster-unwatched: #0062ff;
-}
-
-/* Time Stone Theme */
-[data-theme="time"] {
-  --theme-primary: #6df751;
-  --theme-primary-hover: #04a800;
-  --theme-accent: #6df751;
-  --theme-bg: #00130c;
-  --theme-bg-dark: #000000;
-  --theme-bg-card: #001a00;
-  --theme-bg-hover: rgba(2, 77, 0, 0.5);
-  --theme-border: rgba(109, 247, 81, 0.3);
-  --theme-text: #dddddd;
-  --theme-text-muted: #999999;
-  --theme-text-hover: #ffffff;
-
-  /* Extended Variables */
-  --button-color: #04a800;
-  --button-color-hover: rgba(4, 168, 0, 0.8);
-  --button-text: #000000;
-  --button-text-hover: #000000;
-  --link-color: #6df751;
-  --link-color-hover: rgba(109, 247, 81, 0.8);
-  --label-text-color: #000000;
-  --modal-bg-color: #001a00;
-  --modal-header-color: #001a00;
-  --modal-footer-color: #001a00;
-  --drop-down-menu-bg: #001a00;
-  --accent-color: 109, 247, 81;
-  --accent-color-hover: rgba(109, 247, 81, 0.8);
-  --arr-queue-color: #6df751cc;
-  --plex-poster-unwatched: #6df751;
-}
-
-/* Seerr Theme */
-[data-theme="seerr"] {
-  --theme-primary: #6366f1;
-  --theme-primary-hover: #4f46e5;
-  --theme-accent: #a78bfa;
-  --theme-bg: hsl(221, 39%, 11%);
-  --theme-bg-dark: hsl(215, 28%, 17%);
-  --theme-bg-card: #1f2937;
-  --theme-bg-hover: #374151;
-  --theme-border: #374151;
-  --theme-text: #d1d5db;
-  --theme-text-muted: #9ca3af;
-  --theme-text-hover: #ffffff;
-
-  /* Extended Variables */
-  --button-color: #4f46e5;
-  --button-color-hover: #6366f1;
-  --button-text: #e5e7eb;
-  --button-text-hover: #ffffff;
-  --link-color: #6366f1;
-  --link-color-hover: #a78bfa;
-  --label-text-color: #000000;
-  --modal-bg-color: #1f2937;
-  --modal-header-color: #1f2937;
-  --modal-footer-color: #1f2937;
-  --drop-down-menu-bg: #374151;
-  --accent-color: 167, 139, 250;
-  --accent-color-hover: rgba(167, 139, 250, 0.8);
-  --arr-queue-color: #6366f1;
-  --plex-poster-unwatched: #6366f1;
-}
-
-/* Original Theme (Lime/Yellow - Kassenbuch style) */
-[data-theme="original"] {
-  --theme-primary: #d8ed18;
-  --theme-primary-hover: #deef45;
-  --theme-accent: #e4f162;
-  --theme-bg: #030303;
-  --theme-bg-dark: #000000;
-  --theme-bg-card: #000000;
-  --theme-bg-hover: #000000;
-  --theme-border: #373737;
-  --theme-text: #c1c1c1;
-  --theme-text-muted: #868686;
-  --theme-text-hover: #ffffff;
-
-  /* Extended Variables */
-  --button-color: #d8ed18;
-  --button-color-hover: #deef45;
-  --button-text: #000000;
-  --button-text-hover: #000000;
-  --link-color: #e4f162;
-  --link-color-hover: #e9f37b;
-  --label-text-color: #000000;
+  --button-color: #e5a209;
+  --button-color-hover: #f4bd3f;
+  --button-text: #141414;
+  --button-text-hover: #141414;
+  --link-color: #e5a209;
+  --link-color-hover: #f4bd3f;
+  --label-text-color: #141414;
   --modal-bg-color: #1f1f1f;
-  --modal-header-color: #1f1f1f;
-  --modal-footer-color: #1f1f1f;
-  --drop-down-menu-bg: #1f1f1f;
-  --accent-color: 216, 237, 24;
-  --accent-color-hover: rgba(216, 237, 24, 0.8);
-  --arr-queue-color: #d8ed18;
-  --plex-poster-unwatched: #d8ed18;
+  --modal-header-color: #292929;
+  --modal-footer-color: #292929;
+  --drop-down-menu-bg: #292929;
+  --accent-color: 229, 162, 9;
+  --accent-color-hover: rgba(229, 162, 9, 0.8);
+  --arr-queue-color: #22c55e;
+  --plex-poster-unwatched: #e5a209;
 }
 
 /* ========================================
@@ -582,33 +128,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   color: var(--theme-text);
-}
-
-/* Plex Theme Body with Gradient */
-html[data-theme="plex"] body {
-  background:
-    radial-gradient(
-      circle farthest-side at 0% 100%,
-      rgb(47, 47, 47) 0%,
-      rgba(47, 47, 47, 0) 100%
-    ),
-    radial-gradient(
-      circle farthest-side at 100% 100%,
-      rgb(63, 63, 63) 0%,
-      rgba(63, 63, 63, 0) 100%
-    ),
-    radial-gradient(
-      circle farthest-side at 100% 0%,
-      rgb(76, 76, 76) 0%,
-      rgba(76, 76, 76, 0) 100%
-    ),
-    radial-gradient(
-      circle farthest-side at 0% 0%,
-      rgb(58, 58, 58) 0%,
-      rgba(58, 58, 58, 0) 100%
-    ),
-    black;
-  background-attachment: fixed;
 }
 
 code {
@@ -1083,3 +602,481 @@ select:-internal-autofill-selected {
 .animate-scaleIn {
   animation: scaleIn 0.2s ease-out forwards;
 }
+
+/* ========================================
+   ADMIN PANEL DESIGN SYSTEM (Nimbus / StreamNet admin style)
+   Flat dark surfaces with a solid grey hairline, accent-coloured details, a
+   tinted active nav item, flat metric cards and monospace values. No glow, no
+   gradient fills. Everything is derived from the existing theme variables so
+   all themes keep working; the "streamnet" theme carries the exact palette.
+   ======================================== */
+
+:root {
+  --adm-line: var(--theme-border);
+  --adm-line-strong: color-mix(in srgb, var(--theme-primary) 40%, transparent);
+  --adm-sidebar: color-mix(
+    in srgb,
+    var(--theme-bg-card) 60%,
+    var(--theme-bg-dark)
+  );
+  --adm-surface: var(--theme-bg-card);
+  --adm-raised: color-mix(in srgb, var(--theme-bg-card) 92%, var(--theme-primary));
+  --adm-input: color-mix(in srgb, var(--theme-bg-card) 55%, var(--theme-bg-dark));
+  --adm-accent-soft: color-mix(in srgb, var(--theme-primary) 12%, transparent);
+  --adm-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --adm-mono: Consolas, ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+/* Inter is bundled so the three panels (Cloud, NZBStreamer, Komandorr) render the same font everywhere. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+}
+
+body {
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--theme-primary) 35%, transparent);
+  color: var(--theme-text-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: 2px;
+}
+
+/* Accent-tinted scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--theme-primary) 28%, transparent);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--theme-primary) 55%, transparent);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Radii: 8 / 12 / 16 */
+.rounded-md {
+  border-radius: 8px;
+}
+.rounded-lg {
+  border-radius: 12px;
+}
+.rounded-xl {
+  border-radius: 12px;
+}
+.rounded-2xl {
+  border-radius: 16px;
+}
+
+/* Surfaces: flat, hairline border, no shadow, no blur. */
+.bg-theme-card {
+  background-color: var(--adm-surface);
+  box-shadow: none;
+}
+
+.border-theme {
+  border-color: var(--adm-line);
+}
+
+.bg-theme-hover {
+  background-image: none;
+}
+
+button {
+  transition:
+    border-color 0.15s var(--adm-ease),
+    background-color 0.15s var(--adm-ease),
+    transform 0.1s var(--adm-ease);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+/* Inputs: darker inset field, accent focus ring */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+textarea {
+  background-color: var(--adm-input);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+textarea,
+select {
+  border-radius: 8px;
+  transition:
+    border-color 0.15s var(--adm-ease),
+    box-shadow 0.15s var(--adm-ease);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+textarea:focus {
+  border-color: var(--theme-primary) !important;
+  box-shadow: 0 0 0 3px var(--adm-accent-soft) !important;
+  outline: none !important;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+progress {
+  accent-color: var(--theme-primary);
+}
+
+/* Tables */
+table thead th {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--theme-text-muted);
+}
+
+table tbody tr {
+  transition: background-color 0.12s var(--adm-ease);
+}
+
+table tbody tr:hover > td {
+  background-color: var(--adm-accent-soft);
+}
+
+/* Modals / dialogs */
+.bg-modal {
+  border: 1px solid var(--adm-line);
+  border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+
+/* The streamnet theme: the viewport is #141414, the page content sits in a #1f1f1f container (like the
+   other two panels), the top bar sits on the viewport above it, the sidebar is #1f1f1f and cards are the
+   darker #141414. */
+html[data-theme="streamnet"] {
+  --adm-sidebar: var(--theme-bg);
+  --adm-raised: #292929;
+}
+html[data-theme="streamnet"] .adm-topbar {
+  background: #141414;
+  border-bottom: 0;
+}
+/* The world map takes the accent colour (its markers fall back to lime otherwise) and has no edge fade:
+   the flat theme turns the fade gradients into visible grey bands. */
+html[data-theme="streamnet"] {
+  --color-primary: var(--theme-primary);
+  --color-primary-rgb: 229, 162, 9;
+}
+html[data-theme="streamnet"] .vpn-map-fade {
+  display: none;
+}
+/* Thin sidebar scrollbar. */
+.adm-sidebar nav::-webkit-scrollbar {
+  width: 4px;
+}
+.adm-sidebar nav::-webkit-scrollbar-thumb {
+  border: 0;
+  border-radius: 4px;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .adm-sidebar nav {
+    scrollbar-width: thin;
+  }
+}
+html[data-theme="streamnet"]::before {
+  background: #141414;
+}
+html[data-theme="streamnet"] .adm-content {
+  width: calc(100% - 32px);
+  margin: 16px auto;
+  background: var(--theme-bg);
+  border: 1px solid var(--adm-line);
+  border-radius: 16px;
+}
+@media (max-width: 767px) {
+  html[data-theme="streamnet"] .adm-content {
+    width: calc(100% - 16px);
+    margin: 8px auto;
+  }
+}
+html[data-theme="streamnet"] .login-screen,
+html[data-theme="streamnet"] .loading-screen {
+  background-image: none;
+  background-color: #141414;
+}
+
+/* Decorative corner glows (a blurred gradient circle) are dropped in the flat theme. */
+html[data-theme="streamnet"] [class*="bg-gradient-to-"][class*="blur-"] {
+  display: none !important;
+}
+
+/* The streamnet theme has no glow: shadows, tinted gradient cards and drop shadows are flat. Solid
+   gradient bars (progress bars) have no "/" opacity colours and keep their look. */
+html[data-theme="streamnet"] [class*="shadow-"]:not(.shadow-none):not(.bg-modal) {
+  box-shadow: none !important;
+}
+html[data-theme="streamnet"] [class*="drop-shadow"] {
+  filter: none !important;
+}
+html[data-theme="streamnet"] [class*="bg-gradient-to-"][class*="from-"][class*="/"] {
+  background-image: none !important;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* Reusable helpers */
+.adm-num {
+  font-family: var(--adm-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--theme-text-muted);
+}
+
+.adm-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--theme-primary);
+}
+
+/* Status pill (green, with a leading dot) */
+.adm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  color: #22c55e;
+  background: rgba(34, 197, 94, 0.1);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.adm-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: admPulse 2s ease-in-out infinite;
+}
+
+@keyframes admPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* "Last updated" style box, used for the clock */
+.adm-clock {
+  padding: 6px 10px;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--theme-bg-dark) 45%, transparent);
+  font-size: 11px;
+  color: var(--theme-primary);
+}
+
+/* Panel: surface with a 3px accent edge on the left, no wash */
+.adm-panel {
+  border-color: color-mix(in srgb, var(--theme-primary) 18%, transparent);
+  border-left-width: 3px;
+  border-left-color: var(--adm-line-strong);
+}
+
+/* Metric card: flat surface with an accent-tinted border. The background wash and the corner
+   detail are switched off (the elements stay, the markup uses them). */
+.adm-metric {
+  border-color: color-mix(in srgb, var(--theme-primary) 24%, transparent);
+  border-top-color: color-mix(in srgb, var(--theme-primary) 42%, transparent);
+  transition:
+    border-color 0.15s var(--adm-ease),
+    transform 0.15s var(--adm-ease);
+}
+
+.adm-metric:hover {
+  border-color: var(--adm-line-strong);
+  transform: translateY(-2px);
+}
+
+.adm-metric-bg,
+.adm-metric-corner {
+  display: none;
+}
+
+.adm-metric-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* Top bar */
+.adm-topbar {
+  background: var(--adm-sidebar);
+  border-bottom: 1px solid var(--adm-line);
+}
+
+/* Sidebar */
+.adm-sidebar {
+  background: var(--adm-sidebar);
+  border-right: 1px solid var(--adm-line);
+}
+
+/* Section headers sit 14px above the group, the very first one touches the logo block */
+.adm-sidebar nav > ul > div:first-child > :first-child {
+  margin-top: 0;
+}
+
+.adm-sidebar nav a {
+  min-height: 38px;
+  gap: 10px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.adm-sidebar nav button {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.adm-sidebar nav svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.8;
+}
+
+.adm-sidebar nav a:not(.bg-theme-primary):hover {
+  background: var(--adm-raised);
+  color: var(--theme-text);
+}
+
+/* Active nav item: tinted fill and accent text/icon (as in the Nimbus panel) */
+.adm-sidebar .bg-theme-primary.text-black {
+  background: var(--adm-accent-soft) !important;
+  color: var(--theme-primary) !important;
+  box-shadow: none;
+}
+
+.adm-sidebar .bg-theme-primary.text-black svg {
+  opacity: 1;
+  color: var(--theme-primary);
+}
+
+.adm-sidebar .border-l {
+  border-color: var(--adm-line);
+}
+
+/* Settings sub-navigation: same states as the main sidebar (grey hover, tinted active with accent text) */
+.adm-subnav-item:hover {
+  background: var(--adm-raised);
+  color: var(--theme-text);
+}
+
+.adm-subnav-active,
+.adm-subnav-active:hover {
+  background: var(--adm-accent-soft);
+  color: var(--theme-primary);
+}
+
+/* Content column */
+.adm-content {
+  width: 100%;
+  max-width: 2200px;
+  margin-inline: auto;
+}
+
+/* Same type scale, buttons and fields as the StreamNet admin panel. Icon-only buttons (p-*) and fields with an
+   icon indent (pl-*) keep their own padding. */
+.adm-content h2 {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: normal;
+}
+
+.adm-content h3 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.adm-content button.px-3:not(.adm-metric),
+.adm-content button.px-4:not(.adm-metric),
+.adm-content button.px-5:not(.adm-metric),
+.adm-content button.px-6:not(.adm-metric) {
+  gap: 6px;
+  min-height: 30px;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.adm-content button.px-3:not(.adm-metric) svg,
+.adm-content button.px-4:not(.adm-metric) svg,
+.adm-content button.px-5:not(.adm-metric) svg,
+.adm-content button.px-6:not(.adm-metric) svg {
+  width: 14px;
+  height: 14px;
+}
+
+.adm-content label {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.adm-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+.adm-content select {
+  padding-top: 11px;
+  padding-bottom: 11px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.adm-content textarea {
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+table thead th {
+  font-weight: 700;
+}
+

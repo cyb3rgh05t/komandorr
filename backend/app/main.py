@@ -5,6 +5,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.openapi.docs import get_swagger_ui_html
 from starlette.middleware.base import BaseHTTPMiddleware
 from contextlib import asynccontextmanager
+from typing import Optional
 import asyncio
 import os
 import httpx
@@ -30,6 +31,9 @@ from app.api.arr_activity import router as arr_activity_router
 from app.api.notifications import router as notifications_router
 from app.api.vpn_proxy import router as vpn_proxy_router
 from app.api.posterizarr import router as posterizarr_router
+from app.api.nfs_mount import router as nfs_mount_router
+from app.api.autoscan import router as autoscan_router
+from app.api.vodpanel import router as vodpanel_router
 from app.services.monitor import monitor
 from app.middleware.auth import basic_auth_middleware
 
@@ -85,6 +89,16 @@ async def lifespan(app: FastAPI):
 
     cache_warmer_task = asyncio.create_task(cache_warmer.start_warming())
 
+    # Start background peak tracker (polls Plex activities independently)
+    from app.services.peak_tracker import peak_tracker
+
+    peak_tracker_task = asyncio.create_task(peak_tracker.start_tracking())
+
+    # Start background health checker for VPN/NFS/Posterizarr notifications
+    from app.services.health_checker import health_checker
+
+    health_checker_task = asyncio.create_task(health_checker.start(interval=60))
+
     yield
 
     # Shutdown
@@ -93,11 +107,15 @@ async def lifespan(app: FastAPI):
     watch_history_sync.stop()
     stats_cache.stop()
     cache_warmer.stop()
+    peak_tracker.stop()
+    health_checker.stop()
     monitoring_task.cancel()
     expiration_task.cancel()
     watch_history_task.cancel()
     stats_cache_task.cancel()
     cache_warmer_task.cancel()
+    peak_tracker_task.cancel()
+    health_checker_task.cancel()
     try:
         await monitoring_task
     except asyncio.CancelledError:
@@ -118,12 +136,20 @@ async def lifespan(app: FastAPI):
         await cache_warmer_task
     except asyncio.CancelledError:
         pass
+    try:
+        await peak_tracker_task
+    except asyncio.CancelledError:
+        pass
+    try:
+        await health_checker_task
+    except asyncio.CancelledError:
+        pass
 
 
 app = FastAPI(
     title="Komandorr Dashboard API",
     description="Backend API for monitoring apps, websites, panels, and projects",
-    version="3.3.0",
+    version="4.0.0",
     lifespan=lifespan,
     swagger_ui_parameters={
         "syntaxHighlight.theme": "monokai",
@@ -182,13 +208,15 @@ app.include_router(arr_activity_router)
 app.include_router(notifications_router)
 app.include_router(vpn_proxy_router)
 app.include_router(posterizarr_router)
+app.include_router(nfs_mount_router)
+app.include_router(autoscan_router)
+app.include_router(vodpanel_router)
 
 
 @app.get("/docs", include_in_schema=False)
 async def custom_swagger_ui_html():
     """Custom Swagger UI with dark theme"""
-    return HTMLResponse(
-        content="""
+    return HTMLResponse(content="""
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -241,8 +269,7 @@ async def custom_swagger_ui_html():
     </script>
 </body>
 </html>
-"""
-    )
+""")
 
 
 @app.get("/api/health")
@@ -256,14 +283,14 @@ async def health_check():
 
 
 @app.get("/api/downloads")
-async def get_downloads():
+async def get_downloads(instance_id: Optional[str] = None):
     """
     Get Plex download/sync activities
     This is an alias for /api/plex/activities for compatibility
     """
     from app.api.plex import get_plex_activities
 
-    return await get_plex_activities()
+    return await get_plex_activities(instance_id=instance_id)
 
 
 @app.get("/api/version")
