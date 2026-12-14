@@ -89,7 +89,7 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [panelNode, setPanelNode] = useState(null);
   const [panelWidth, setPanelWidth] = useState(0);
-  const [circleSize, setCircleSize] = useState({ main: 140, side: 60 });
+  const [baseSize, setBaseSize] = useState({ main: 140, side: 60 });
 
   // Circle sizes follow the screen width
   useEffect(() => {
@@ -137,7 +137,7 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
 
     const apply = () => {
       const layout = calculateLayout();
-      setCircleSize({ main: layout.main, side: layout.side });
+      setBaseSize({ main: layout.main, side: layout.side });
     };
 
     apply();
@@ -157,17 +157,41 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
     return () => observer.disconnect();
   }, [panelNode]);
 
-  const cardWidth = circleSize.main + circleSize.side * 2 + 58;
-  const cardGap =
-    window.innerWidth >= 1280 ? 36 : window.innerWidth >= 1024 ? 28 : 20;
-  const cardsThatFit = (available) =>
-    Math.max(1, Math.floor((available + cardGap) / (cardWidth + cardGap)));
   // Panel padding (48) and, when paging is needed, the two chevron buttons (~104)
   const panelInner = panelWidth > 0 ? panelWidth - 48 : 0;
-  const cardsPerPageFor = (total) => {
-    if (panelInner <= 0) return Math.max(1, total);
-    const all = cardsThatFit(panelInner);
-    return total <= all ? all : cardsThatFit(panelInner - 104);
+  const WANTED_CARDS = 6;
+  const COMPACT = { main: 125, side: 54, gap: 20 };
+
+  // Picks circle size, gap and cards per page for the measured panel width. Up to
+  // WANTED_CARDS cards stay on one page by switching to compact cards when needed.
+  const layoutFor = (total) => {
+    const roomy = {
+      main: baseSize.main,
+      side: baseSize.side,
+      gap: window.innerWidth >= 1280 ? 36 : window.innerWidth >= 1024 ? 28 : 20,
+    };
+    const fits = (size, available) => {
+      const cardWidth = size.main + size.side * 2 + 58;
+      return Math.max(
+        1,
+        Math.floor((available + size.gap) / (cardWidth + size.gap)),
+      );
+    };
+    const pageSize = (size) => {
+      const all = fits(size, panelInner);
+      return total <= all ? all : fits(size, panelInner - 104);
+    };
+
+    if (panelInner <= 0) return { ...roomy, cards: Math.max(1, total) };
+
+    const wanted = Math.min(total, WANTED_CARDS);
+    const compact = {
+      main: Math.min(roomy.main, COMPACT.main),
+      side: Math.min(roomy.side, COMPACT.side),
+      gap: Math.min(roomy.gap, COMPACT.gap),
+    };
+    const size = pageSize(roomy) >= wanted ? roomy : compact;
+    return { ...size, cards: pageSize(size) };
   };
 
   if (
@@ -302,7 +326,9 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
     return nameA.localeCompare(nameB);
   });
 
-  const itemsPerPage = cardsPerPageFor(allServices.length);
+  const layout = layoutFor(allServices.length);
+  const circleSize = layout;
+  const itemsPerPage = layout.cards;
   const hasMoreCards = allServices.length > itemsPerPage;
   const maxIndex = Math.ceil(allServices.length / itemsPerPage) - 1;
 
@@ -371,7 +397,10 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
         )}
 
         {/* Cards Container */}
-        <div className="flex justify-center gap-4 sm:gap-5 lg:gap-7 xl:gap-9 flex-1 overflow-hidden">
+        <div
+          className="flex justify-center flex-1 overflow-hidden"
+          style={{ gap: layout.gap }}
+        >
           {topServices.map((service, index) => {
             const serviceBandwidth =
               (service.bandwidth_up || 0) + (service.bandwidth_down || 0);

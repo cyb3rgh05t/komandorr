@@ -1018,7 +1018,7 @@ html[data-theme="streamnet"] [class*="bg-gradient-to-"][class*="from-"][class*="
 /* Content column */
 .adm-content {
   width: 100%;
-  max-width: 2200px;
+  max-width: 2600px;
   margin-inline: auto;
 }
 
