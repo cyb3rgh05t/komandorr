@@ -92,6 +92,9 @@ class PeakTracker:
 
             connections = await vod_panel.get_live_connections_cached()
             record_peak(vod_panel.count_vod(connections))
+            from app.services import daily_stats
+
+            daily_stats.record_max("live_peak", vod_panel.count_live(connections))
         except vod_panel.VodPanelError as e:
             logger.debug(f"Peak tracker: panel request failed: {e}")
         except Exception as e:

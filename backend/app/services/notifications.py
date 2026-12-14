@@ -3,6 +3,7 @@ Notification service for sending alerts via Telegram.
 Supports multiple chat targets with optional topic IDs and granular per-event routing.
 """
 
+import html
 import httpx
 from datetime import datetime, timezone
 from typing import Optional, Dict, List
@@ -89,11 +90,20 @@ class NotificationService:
             return ZoneInfo("UTC")
 
     def _get_timestamp(self) -> str:
-        """Return a formatted timestamp string using the configured timezone."""
+        """Return a readable timestamp (DD.MM.YYYY · HH:MM:SS TZ) in the configured timezone."""
         tz = self._get_tz()
         now = datetime.now(tz)
         tz_name = now.strftime("%Z") or str(tz)
-        return now.strftime(f"%Y-%m-%d %H:%M:%S {tz_name}")
+        return now.strftime(f"%d.%m.%Y · %H:%M:%S {tz_name}")
+
+    @staticmethod
+    def _format_error(error: str) -> str:
+        """Escape *error* for Telegram HTML; several ``;``-separated problems become a bullet list."""
+        parts = [html.escape(p.strip(), quote=False) for p in str(error).split(";")]
+        parts = [p for p in parts if p]
+        if len(parts) <= 1:
+            return parts[0] if parts else ""
+        return "\n" + "\n".join(f"  • {p}" for p in parts)
 
     def _check_cooldown(self, key: str) -> bool:
         """Return True if we should send (not in cooldown). Sets cooldown on call."""
@@ -301,7 +311,7 @@ class NotificationService:
         message = (
             "🔔 <b>Komandorr Test Notification</b>\n\n"
             "✅ Your Telegram notifications are configured correctly!\n\n"
-            f"<i>Sent at {self._get_timestamp()}</i>"
+            f"🕐 <i>Sent at {self._get_timestamp()}</i>"
         )
 
         if target_id:
@@ -342,7 +352,7 @@ class NotificationService:
                 continue
             lines.append(f"{fe} <b>{label}:</b> {value}")
         lines.append("")
-        lines.append(f"<i>{self._get_timestamp()}</i>")
+        lines.append(f"🕐 <i>{self._get_timestamp()}</i>")
         return "\n".join(lines)
 
     # ── service status (existing) ─────────────────────────────────
@@ -381,6 +391,11 @@ class NotificationService:
             )
         else:
             return False
+
+        if is_offline or is_problem:
+            from app.services import daily_stats
+
+            daily_stats.record_event("service_errors")
 
         message = self._format_message(
             emoji,
@@ -499,7 +514,7 @@ class NotificationService:
             "VPN Error",
             [
                 ("📦", "Container", container_name),
-                ("❌", "Error", error),
+                ("❌", "Error", self._format_error(error)),
                 ("🔗", "URL", url),
             ],
         )
@@ -548,7 +563,7 @@ class NotificationService:
             "NFS Error",
             [
                 ("🖥", "Instance", instance_name),
-                ("❌", "Error", error),
+                ("❌", "Error", self._format_error(error)),
             ],
         )
         return await self._dispatch("nfs_error", message)
@@ -617,12 +632,15 @@ class NotificationService:
 
     async def notify_posterizarr_error(self, instance_name: str, error: str) -> bool:
         # Daily gate is handled entirely in health_checker; no cooldown needed here
+        from app.services import daily_stats
+
+        daily_stats.record_event("posterizarr_errors")
         message = self._format_message(
             "🖼",
             "Posterizarr Error",
             [
                 ("🖥", "Instance", instance_name),
-                ("❌", "Error", error),
+                ("❌", "Error", self._format_error(error)),
             ],
         )
         return await self._dispatch("posterizarr_error", message)
@@ -641,6 +659,9 @@ class NotificationService:
         One message per run (the health checker only calls this for a run it has
         not reported yet), so no cooldown applies.
         """
+        from app.services import daily_stats
+
+        daily_stats.record_event("posterizarr_created", total)
         labels = {
             "posters": "Posters",
             "seasons": "Seasons",
@@ -677,7 +698,7 @@ class NotificationService:
             "Autoscan Error",
             [
                 ("🖥", "Instance", instance_name),
-                ("❌", "Error", error),
+                ("❌", "Error", self._format_error(error)),
             ],
         )
         return await self._dispatch("autoscan_error", message)

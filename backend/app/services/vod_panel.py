@@ -31,6 +31,11 @@ def count_vod(connections: list[dict]) -> int:
     return sum(1 for c in connections if c.get("stream_type") in ("movie", "series"))
 
 
+def count_live(connections: list[dict]) -> int:
+    """Concurrent live TV streams."""
+    return sum(1 for c in connections if c.get("stream_type") == "live")
+
+
 def get_vodpanel_config() -> tuple[str, str, str]:
     url = (getattr(settings, "VODPANEL_URL", "") or "").strip().rstrip("/")
     code = (getattr(settings, "VODPANEL_ACCESS_CODE", "") or "").strip().strip("/")

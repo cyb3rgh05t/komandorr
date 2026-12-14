@@ -8,6 +8,7 @@ import httpx
 import json
 from pathlib import Path
 from app.utils.logger import logger
+from app.services import daily_stats
 from app.services.notifications import notification_service
 
 _STATE_FILE = Path(__file__).parent.parent.parent / "data" / "health_state.json"
@@ -64,6 +65,12 @@ class HealthChecker:
 
     def stop(self):
         self._running = False
+
+    def _mark_nfs_error(self, inst_name: str) -> None:
+        """Flag an NFS instance as failing and count the incident once per outage."""
+        if not self._nfs_error_state.get(inst_name):
+            daily_stats.record_event("nfs_errors")
+        self._nfs_error_state[inst_name] = True
 
     async def start(self, interval: int = 60):
         """Start the health check loop."""
@@ -212,7 +219,8 @@ class HealthChecker:
                 continue
 
             self._vpn_issue_state[container_id_str] = issue_type
-
+            if previous_issue != issue_type:
+                daily_stats.record_event("vpn_errors")
             # stopped/exited should notify only once until recovery
             if issue_type == "stopped":
                 if previous_issue != "stopped":
@@ -337,7 +345,7 @@ class HealthChecker:
                     ] >= self.FAILURE_THRESHOLD and not self._nfs_error_state.get(
                         inst_name
                     ):
-                        self._nfs_error_state[inst_name] = True
+                        self._mark_nfs_error(inst_name)
                         try:
                             await notification_service.notify_nfs_error(
                                 inst_name,
@@ -383,7 +391,7 @@ class HealthChecker:
                         )
 
                 if issues:
-                    self._nfs_error_state[inst_name] = True
+                    self._mark_nfs_error(inst_name)
                     try:
                         await notification_service.notify_nfs_error(
                             inst_name, "; ".join(issues[:5])
@@ -400,7 +408,7 @@ class HealthChecker:
                             pass
 
             except Exception as e:
-                self._nfs_error_state[inst_name] = True
+                self._mark_nfs_error(inst_name)
                 logger.debug(f"Health checker: NFS '{inst_name}' check failed: {e}")
                 try:
                     await notification_service.notify_nfs_error(inst_name, str(e))
@@ -600,6 +608,14 @@ class HealthChecker:
                 stats = {}
 
             targets_avail = stats.get("targets_available") or {}
+            try:
+                daily_stats.record_cumulative(
+                    "autoscan_processed",
+                    inst_name,
+                    int(stats.get("scans_processed")),
+                )
+            except (TypeError, ValueError):
+                pass
             unavailable = {name for name, ok in targets_avail.items() if ok is False}
             previous = self._autoscan_target_state.get(inst_name, set())
 
@@ -864,8 +880,7 @@ class HealthChecker:
         down at that minute the report goes out at the next check of the same day.
         """
         from datetime import datetime
-        from app.services import daily_report
-
+        from app.services.monitor import monitor
         tz = notification_service._get_tz()
         now = datetime.now(tz)
         hour, minute = self._daily_report_time()
@@ -881,49 +896,81 @@ class HealthChecker:
         self._save_state()
 
         if not notification_service._get_targets_for_event("daily_stats"):
-            self._snapshot_traffic(daily_report.collect_traffic_totals())
+            self._snapshot_traffic(daily_stats.collect_traffic_totals())
             return
 
+        from app.config import settings
+        from app.services import vod_panel
+
+        counters = daily_stats.get_counters(date_key)
         fields: list[tuple[str, str, str]] = []
 
-        plex = daily_report.collect_plex_stats(now)
-        if plex is not None:
-            lines = daily_report.format_plex_lines(plex)
+        if vod_panel.is_configured(*vod_panel.get_vodpanel_config()):
             fields += [
-                ("▶️", "Plays", lines["plays"]),
-                ("⏱", "Watch time", lines["watch_time"]),
-                ("👥", "Active users", lines["active_users"]),
-                ("🏆", "Top user", lines["top_user"]),
-                ("🎬", "Top title", lines["top_title"]),
-                ("📈", "Peak streams", lines["peak"]),
-                ("✉️", "Invites created", str(plex["invites_created"] or "")),
-                ("➕", "Users added", str(plex["users_added"] or "")),
+                ("📺", "Live TV peak", str(counters.get("live_peak", 0))),
+                ("🎬", "VOD peak", str(daily_stats.collect_vod_peak(date_key))),
             ]
 
-        svc = daily_report.collect_service_stats(now)
-        if svc["total"]:
-            status = f"{svc['online']}/{svc['total']} online"
-            if svc["problem"]:
-                status += f", {svc['problem']} problem"
-            if svc["offline"]:
-                status += f", {svc['offline']} offline"
-            fields.append(("🖥", "Services", status))
-            if svc["not_online"]:
-                fields.append(("⚠️", "Not online", ", ".join(svc["not_online"][:8])))
-            if svc["avg_ms"] is not None:
-                fields.append(("⚡", "Avg response", f"{svc['avg_ms']:.0f} ms"))
+        if monitor.get_all_services():
+            fields.append(("🖥", "Service errors", str(counters.get("service_errors", 0))))
+        if getattr(settings, "VPN_PROXY_INSTANCES", None) or getattr(
+            settings, "VPN_PROXY_URL", ""
+        ):
+            fields.append(("🔒", "VPN errors", str(counters.get("vpn_errors", 0))))
+        if getattr(settings, "NFS_MOUNT_INSTANCES", None):
+            fields.append(("📁", "NFS errors", str(counters.get("nfs_errors", 0))))
+        if getattr(settings, "POSTERIZARR_INSTANCES", None):
+            fields.append(
+                (
+                    "🖼",
+                    "Posterizarr",
+                    f"{counters.get('posterizarr_created', 0)} created · "
+                    f"{counters.get('posterizarr_errors', 0)} errors",
+                )
+            )
 
-        traffic = self._traffic_since_last_report(daily_report.collect_traffic_totals())
+        traffic = self._traffic_since_last_report(daily_stats.collect_traffic_totals())
         if traffic:
             up, down = traffic
-            fields.append(("📡", "Traffic", f"↑ {up:.1f} GB · ↓ {down:.1f} GB"))
+            fields.append(
+                (
+                    "📡",
+                    "Traffic",
+                    f"↑ {daily_stats.format_size_gb(up)} · ↓ {daily_stats.format_size_gb(down)}",
+                )
+            )
 
-        uploaded = await daily_report.collect_uploader_completed()
+        unionfs = daily_stats.collect_unionfs()
+        if unionfs:
+            free, total = unionfs
+            used_percent = (total - free) / total * 100
+            fields.append(
+                (
+                    "💿",
+                    "UnionFS",
+                    f"{daily_stats.format_size_gb(free)} free of "
+                    f"{daily_stats.format_size_gb(total)} ({used_percent:.1f}% used)",
+                )
+            )
+
+        uploaded = await daily_stats.collect_uploader_completed()
         if uploaded is not None:
-            fields.append(("📤", "Uploads completed", str(uploaded)))
+            fields.append(("📤", "Uploads", str(uploaded)))
+
+        if getattr(settings, "AUTOSCAN_INSTANCES", None):
+            fields.append(("🔗", "Autoscans", str(counters.get("autoscan_processed", 0))))
+
+        downloads = await daily_stats.collect_downloads(now)
+        if downloads is not None:
+            movies, episodes = downloads
+            fields.append(
+                ("⬇️", "Downloads", f"{movies} movies · {episodes} episodes")
+            )
 
         try:
-            await notification_service.notify_daily_stats(date_key, fields)
+            await notification_service.notify_daily_stats(
+                now.strftime("%d.%m.%Y"), fields
+            )
         except Exception as e:
             logger.debug(f"Health checker: daily stats notification failed: {e}")
 

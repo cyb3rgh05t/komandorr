@@ -341,17 +341,10 @@ export default function Sidebar() {
     placeholderData: (previousData) => previousData,
   });
 
-  // Calculate storage issues count (degraded + failed raids, unmounted paths)
-  const storageIssuesCount = useMemo(() => {
-    if (!storageSummary) return 0;
-    let issues = 0;
-    // RAID/ZFS issues (already combined in backend)
-    issues += storageSummary.degraded_raids || 0;
-    issues += storageSummary.failed_raids || 0;
-    // Unmounted paths
-    issues += storageSummary.unmounted_paths || 0;
-    return issues;
-  }, [storageSummary]);
+  // Calculate storage issues: unmounted unionfs paths vs. degraded/failed RAID & ZFS
+  const unionfsIssuesCount = storageSummary?.unmounted_paths || 0;
+  const raidIssuesCount =
+    (storageSummary?.degraded_raids || 0) + (storageSummary?.failed_raids || 0);
 
   // Fetch services for status badges
   const { data: services = [] } = useQuery({
@@ -883,28 +876,6 @@ export default function Sidebar() {
                   // Tab with subtabs
                   const Icon = item.icon;
 
-                  // Header badges only for tabs whose subtabs don't show the count themselves
-
-                  // Check if Uploader tab has active or failed uploads (show separate badges)
-                  const hasActiveUploadsBadge =
-                    item.tabName === "uploader" && activeUploadsCount > 0;
-                  const hasFailedUploadsBadge =
-                    item.tabName === "uploader" && failedUploadsCount > 0;
-
-                  // Check if Autoscan tab has queued scans or errors
-                  const hasAutoscanQueueBadge =
-                    item.tabName === "autoscan" && autoscanQueueCount > 0;
-                  const hasAutoscanErrorBadge =
-                    item.tabName === "autoscan" && autoscanErrorCount > 0;
-
-                  // Check if Storage tab has any health issues
-                  const hasStorageTabBadge =
-                    item.tabName === "storage" && storageIssuesCount > 0;
-
-                  // Check if Posterizarr tab has any script errors (mirror Overview subtab)
-                  const hasPosterizarrTabBadge =
-                    item.tabName === "posterizarr" && posterizarrErrorCount > 0;
-
                   return (
                     <div key={item.label}>
                       {/* Section header: always open, in the accent colour. When the sidebar is collapsed
@@ -939,60 +910,6 @@ export default function Sidebar() {
                         >
                           {item.label}
                         </span>
-                        {hasStorageTabBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-red-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {storageIssuesCount}
-                          </span>
-                        )}
-                        {hasActiveUploadsBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-green-500 text-black ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {activeUploadsCount}
-                          </span>
-                        )}
-                        {hasFailedUploadsBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-red-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {failedUploadsCount}
-                          </span>
-                        )}
-                        {hasAutoscanQueueBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-blue-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {autoscanQueueCount}
-                          </span>
-                        )}
-                        {hasAutoscanErrorBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-red-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {autoscanErrorCount}
-                          </span>
-                        )}
-                        {hasPosterizarrTabBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full bg-red-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {posterizarrErrorCount}
-                          </span>
-                        )}
                       </button>
 
                       {/* Subtabs: always shown (when the sidebar is open, or on 2xl+ screens) */}
@@ -1034,21 +951,19 @@ export default function Sidebar() {
                               isMovies && downloadCounts.radarrStuck > 0;
 
                             // Uploader Active Uploads badge
-                            const isActiveUploads =
-                              subItem.path === "/uploader?tab=active";
                             const activeUploadsBadge =
-                              isActiveUploads && activeUploadsCount > 0;
+                              subItem.path === "/uploader?tab=overview" &&
+                              activeUploadsCount > 0;
 
                             // Uploader Queue badge
-                            const isQueue =
-                              subItem.path === "/uploader?tab=queue";
-                            const queueBadge = isQueue && queueCount > 0;
+                            const queueBadge =
+                              subItem.path === "/uploader?tab=overview" &&
+                              queueCount > 0;
 
                             // Uploader Failed Items badge
-                            const isFailedItems =
-                              subItem.path === "/uploader?tab=failed";
                             const failedUploadsBadge =
-                              isFailedItems && failedUploadsCount > 0;
+                              subItem.path === "/uploader?tab=overview" &&
+                              failedUploadsCount > 0;
 
                             // VPN Proxy error badge
                             const vpnProxyBadge =
@@ -1060,6 +975,10 @@ export default function Sidebar() {
                               subItem.path === "/vod-streams" &&
                               plexActivityInstanceCount > 0;
 
+                            // Autoscan: counts live on the Overview subtab
+                            const isAutoscanOverview =
+                              subItem.path === "/autoscan?tab=overview";
+
                             // Posterizarr Overview sub-item: error badge
                             const isPosterizarrOverview =
                               subItem.path === "/posterizarr?tab=overview";
@@ -1070,6 +989,36 @@ export default function Sidebar() {
                             // Build array of badges to show
                             const badges = [];
 
+                            if (
+                              subItem.path === "/storage?tab=unionfs" &&
+                              unionfsIssuesCount > 0
+                            ) {
+                              badges.push({
+                                count: unionfsIssuesCount,
+                                color: "bg-red-500",
+                              });
+                            }
+                            if (
+                              subItem.path === "/storage?tab=raidzfs" &&
+                              raidIssuesCount > 0
+                            ) {
+                              badges.push({
+                                count: raidIssuesCount,
+                                color: "bg-red-500",
+                              });
+                            }
+                            if (isAutoscanOverview && autoscanQueueCount > 0) {
+                              badges.push({
+                                count: autoscanQueueCount,
+                                color: "bg-blue-500",
+                              });
+                            }
+                            if (isAutoscanOverview && autoscanErrorCount > 0) {
+                              badges.push({
+                                count: autoscanErrorCount,
+                                color: "bg-red-500",
+                              });
+                            }
                             if (invitesExpiredBadge) {
                               badges.push({
                                 count: expiredUnusedCount,
@@ -1249,10 +1198,6 @@ export default function Sidebar() {
                   const Icon = item.icon;
                   const active = isActive(item.path);
 
-                  // Check for Storage issues badge
-                  const isStorage = item.path === "/storage";
-                  const showStorageBadge = isStorage && storageIssuesCount > 0;
-
                   // Check for NFS Mount issues badge
                   const isNfsMount = item.path === "/nfs-mount";
                   const showNfsMountBadge =
@@ -1293,15 +1238,6 @@ export default function Sidebar() {
                         >
                           {item.label}
                         </span>
-                        {showStorageBadge && (
-                          <span
-                            className={`inline-flex items-center justify-center min-w-5 px-1.5 py-0.5 text-xs font-bold rounded-full bg-red-500 text-white ${
-                              isOpen ? "" : "md:hidden 2xl:inline-flex"
-                            }`}
-                          >
-                            {storageIssuesCount}
-                          </span>
-                        )}
                         {showNfsMountBadge && (
                           <span
                             className={`inline-flex items-center justify-center min-w-5 px-1.5 py-0.5 text-xs font-bold rounded-full bg-red-500 text-white ${
