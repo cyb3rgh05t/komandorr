@@ -1055,36 +1055,13 @@ export default function Settings() {
   return (
     <div className="px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6 pb-24">
       <PageHeader icon={SettingsIcon} title={t("nav.settings", "Settings")} />
-      {/* Sticky Save Bar */}
-      {pendingChanges && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-lg">
-          <div className="bg-theme-card border border-orange-500/30 rounded-xl px-5 py-3 flex items-center justify-between gap-4 shadow-[0_8px_32px_rgba(0,0,0,0.4)] backdrop-blur-md">
-            <div className="flex items-center gap-3">
-              <div className="p-1.5 rounded-lg bg-orange-500/10">
-                <AlertCircle className="w-4 h-4 text-orange-400" />
-              </div>
-              <span className="text-sm font-medium text-theme-text">
-                {t("settings.unsavedChanges", "Unsaved changes")}
-              </span>
-            </div>
-            <button
-              onClick={async () => {
-                await handleSaveSettings();
-              }}
-              disabled={settingsLoading}
-              className="flex items-center gap-2 px-4 py-2 bg-theme-primary hover:bg-theme-primary/80 text-black rounded-lg text-sm font-semibold transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-            >
-              <Save className="w-4 h-4" />
-              {settingsLoading ? t("settings.saving") : t("settings.saveNow")}
-            </button>
-          </div>
-        </div>
-      )}
+
 
       <div className="flex flex-col lg:flex-row gap-4 lg:gap-6">
         {/* Sidebar Navigation */}
         <aside className="lg:w-60 lg:shrink-0">
-          <div className="bg-theme-card border border-theme rounded-xl p-2 lg:sticky lg:top-4">
+          <div className="lg:sticky lg:top-4 space-y-3">
+          <div className="bg-theme-card border border-theme rounded-xl p-2">
             <nav className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
@@ -1104,6 +1081,35 @@ export default function Settings() {
                 );
               })}
             </nav>
+          </div>
+
+          {/* Save bar: under the menu on desktop, fixed at the bottom on small screens */}
+          {pendingChanges && (
+            <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-lg lg:static lg:translate-x-0 lg:w-full lg:max-w-none">
+              <div className="bg-theme-card border border-orange-500/30 rounded-xl px-4 py-3 flex items-center justify-between gap-3 lg:flex-col lg:items-stretch shadow-[0_8px_32px_rgba(0,0,0,0.4)] lg:shadow-none">
+                <div className="flex items-center gap-3">
+                  <div className="p-1.5 rounded-lg bg-orange-500/10">
+                    <AlertCircle className="w-4 h-4 text-orange-400" />
+                  </div>
+                  <span className="text-sm font-medium text-theme-text">
+                    {t("settings.unsavedChanges", "Unsaved changes")}
+                  </span>
+                </div>
+                <button
+                  onClick={async () => {
+                    await handleSaveSettings();
+                  }}
+                  disabled={settingsLoading}
+                  className="flex items-center justify-center gap-2 px-4 py-2 bg-theme-primary hover:bg-theme-primary/80 text-black rounded-lg text-sm font-semibold transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  <Save className="w-4 h-4" />
+                  {settingsLoading
+                    ? t("settings.saving")
+                    : t("settings.saveNow")}
+                </button>
+              </div>
+            </div>
+          )}
           </div>
         </aside>
 
