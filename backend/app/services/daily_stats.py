@@ -131,27 +131,21 @@ def collect_traffic_totals() -> Dict[str, tuple[float, float]]:
     return totals
 
 
-def collect_unionfs() -> Optional[tuple[float, float]]:
-    """(free GB, total GB) summed over all reported unionfs paths."""
+def collect_unionfs() -> list[tuple[str, float, float]]:
+    """(service name, free GB, total GB) for every reported unionfs mount."""
     from app.services.monitor import monitor
 
-    free = total = 0.0
-    seen: set[tuple[str, str]] = set()
+    mounts = []
     for service in monitor.get_all_services():
         storage = getattr(service, "storage", None)
         if not storage:
             continue
-        hostname = getattr(storage, "hostname", "") or service.id
         for path in getattr(storage, "storage_paths", []) or []:
-            if "unionfs" not in str(path.path).lower() or not path.total:
-                continue
-            key = (hostname, str(path.path))
-            if key in seen:
-                continue
-            seen.add(key)
-            free += float(path.free or 0)
-            total += float(path.total or 0)
-    return (free, total) if total > 0 else None
+            if "unionfs" in str(path.path).lower() and path.total:
+                mounts.append(
+                    (service.name, float(path.free or 0), float(path.total or 0))
+                )
+    return sorted(mounts, key=lambda m: m[0].lower())
 
 
 async def collect_uploader_completed() -> Optional[int]:

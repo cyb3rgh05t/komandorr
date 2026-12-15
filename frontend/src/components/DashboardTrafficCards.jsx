@@ -190,7 +190,20 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
       side: Math.min(roomy.side, COMPACT.side),
       gap: Math.min(roomy.gap, COMPACT.gap),
     };
-    const size = pageSize(roomy) >= wanted ? roomy : compact;
+    // Shrink step by step from the roomy size down to the compact size until the wanted cards fit
+    let size = compact;
+    for (let step = 0; step <= 10; step++) {
+      const k = step / 10;
+      const candidate = {
+        main: Math.round(roomy.main + (compact.main - roomy.main) * k),
+        side: Math.round(roomy.side + (compact.side - roomy.side) * k),
+        gap: Math.round(roomy.gap + (compact.gap - roomy.gap) * k),
+      };
+      if (pageSize(candidate) >= wanted) {
+        size = candidate;
+        break;
+      }
+    }
     return { ...size, cards: pageSize(size) };
   };
 
