@@ -863,7 +863,7 @@ const Storage = () => {
             color="yellow-500"
             valueClass="text-xs font-normal"
             value={
-              <span className="flex flex-col gap-1.5 mt-1">
+              <span className="flex items-center gap-3 h-8">
                 {[
                   { name: "RAID", stats: raidStats },
                   { name: "ZFS", stats: zfsStats },
@@ -872,9 +872,7 @@ const Storage = () => {
                     key={name}
                     className="flex items-center gap-1.5 text-xs"
                   >
-                    <span className="text-theme-text-muted min-w-[40px]">
-                      {name}:
-                    </span>
+                    <span className="text-theme-text-muted">{name}:</span>
                     <span className="flex gap-1.5">
                       {stats.total === 0 && (
                         <span className="text-theme-text-muted">-</span>
