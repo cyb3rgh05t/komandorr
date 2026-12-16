@@ -66,10 +66,10 @@ class HealthChecker:
     def stop(self):
         self._running = False
 
-    def _mark_nfs_error(self, inst_name: str) -> None:
+    def _mark_nfs_error(self, inst_name: str, reason: str = "") -> None:
         """Flag an NFS instance as failing and count the incident once per outage."""
         if not self._nfs_error_state.get(inst_name):
-            daily_stats.record_event("nfs_errors")
+            daily_stats.record_error("nfs_errors", inst_name, reason)
         self._nfs_error_state[inst_name] = True
 
     async def start(self, interval: int = 60):
@@ -220,7 +220,7 @@ class HealthChecker:
 
             self._vpn_issue_state[container_id_str] = issue_type
             if previous_issue != issue_type:
-                daily_stats.record_event("vpn_errors")
+                daily_stats.record_error("vpn_errors", container_name, reason)
             # stopped/exited should notify only once until recovery
             if issue_type == "stopped":
                 if previous_issue != "stopped":
@@ -345,7 +345,9 @@ class HealthChecker:
                     ] >= self.FAILURE_THRESHOLD and not self._nfs_error_state.get(
                         inst_name
                     ):
-                        self._mark_nfs_error(inst_name)
+                        self._mark_nfs_error(
+                            inst_name, f"unreachable ({err_text})"
+                        )
                         try:
                             await notification_service.notify_nfs_error(
                                 inst_name,
@@ -391,7 +393,7 @@ class HealthChecker:
                         )
 
                 if issues:
-                    self._mark_nfs_error(inst_name)
+                    self._mark_nfs_error(inst_name, "; ".join(issues[:3]))
                     try:
                         await notification_service.notify_nfs_error(
                             inst_name, "; ".join(issues[:5])
@@ -408,7 +410,7 @@ class HealthChecker:
                             pass
 
             except Exception as e:
-                self._mark_nfs_error(inst_name)
+                self._mark_nfs_error(inst_name, str(e))
                 logger.debug(f"Health checker: NFS '{inst_name}' check failed: {e}")
                 try:
                     await notification_service.notify_nfs_error(inst_name, str(e))
@@ -903,11 +905,16 @@ class HealthChecker:
         from app.services import vod_panel
 
         counters = daily_stats.get_counters(date_key)
-        sections: list[tuple[str, str, list[tuple[str, str]]]] = []
+        sections: list[tuple[str, str, list[tuple]]] = []
 
         def count(key: str) -> str:
             value = counters.get(key, 0)
             return f"{value} ✅" if value == 0 else f"{value} ⚠️"
+
+        def details(key: str) -> list[str]:
+            return daily_stats.summarize_errors(
+                daily_stats.get_error_details(date_key, key)
+            )
 
         if vod_panel.is_configured(*vod_panel.get_vodpanel_config()):
             sections.append(
@@ -921,15 +928,15 @@ class HealthChecker:
                 )
             )
 
-        errors: list[tuple[str, str]] = []
+        errors: list[tuple] = []
         if monitor.get_all_services():
-            errors.append(("Services", count("service_errors")))
+            errors.append(("Services", count("service_errors"), details("service_errors")))
         if getattr(settings, "VPN_PROXY_INSTANCES", None) or getattr(
             settings, "VPN_PROXY_URL", ""
         ):
-            errors.append(("VPN", count("vpn_errors")))
+            errors.append(("VPN", count("vpn_errors"), details("vpn_errors")))
         if getattr(settings, "NFS_MOUNT_INSTANCES", None):
-            errors.append(("NFS", count("nfs_errors")))
+            errors.append(("NFS", count("nfs_errors"), details("nfs_errors")))
         sections.append(("🚨", "Errors", errors))
 
         if getattr(settings, "POSTERIZARR_INSTANCES", None):
@@ -939,7 +946,11 @@ class HealthChecker:
                     "Posterizarr",
                     [
                         ("Created", str(counters.get("posterizarr_created", 0))),
-                        ("Errors", count("posterizarr_errors")),
+                        (
+                            "Errors",
+                            count("posterizarr_errors"),
+                            details("posterizarr_errors"),
+                        ),
                     ],
                 )
             )

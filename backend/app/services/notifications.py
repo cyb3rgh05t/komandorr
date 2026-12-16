@@ -404,7 +404,11 @@ class NotificationService:
         if is_offline or is_problem:
             from app.services import daily_stats
 
-            daily_stats.record_event("service_errors")
+            daily_stats.record_error(
+                "service_errors",
+                service_name,
+                "offline" if is_offline else f"problem ({details})",
+            )
 
         message = self._format_message(
             emoji,
@@ -643,7 +647,7 @@ class NotificationService:
         # Daily gate is handled entirely in health_checker; no cooldown needed here
         from app.services import daily_stats
 
-        daily_stats.record_event("posterizarr_errors")
+        daily_stats.record_error("posterizarr_errors", instance_name, error)
         message = self._format_message(
             "🖼",
             "Posterizarr Error",
@@ -730,24 +734,29 @@ class NotificationService:
     async def notify_daily_stats(
         self,
         date_label: str,
-        sections: list[tuple[str, str, list[tuple[str, str]]]],
+        sections: list[tuple[str, str, list[tuple]]],
     ) -> bool:
         """Daily digest of the dashboard numbers; sent once per day by the health checker.
 
-        ``sections`` is a list of ``(emoji, title, rows)`` with ``rows`` as
-        ``(label, value)`` pairs, rendered as a small tree per section.
+        ``sections`` is a list of ``(emoji, title, rows)``; a row is ``(label, value)``
+        or ``(label, value, details)`` where ``details`` are short lines shown
+        indented below the row. Rendered as a small tree per section.
         """
+        esc = lambda text: html.escape(str(text), quote=False)
         lines = [f"📊 <b>Daily Stats</b> · {date_label}"]
         for emoji, title, rows in sections:
-            rows = [(label, value) for label, value in rows if value not in (None, "")]
+            rows = [row for row in rows if row[1] not in (None, "")]
             if not rows:
                 continue
-            lines += ["", f"{emoji} <b>{html.escape(title, quote=False)}</b>"]
-            for index, (label, value) in enumerate(rows):
-                branch = "└" if index == len(rows) - 1 else "├"
-                lines.append(
-                    f"{branch} {html.escape(label, quote=False)}: <b>{html.escape(value, quote=False)}</b>"
-                )
+            lines += ["", f"{emoji} <b>{esc(title)}</b>"]
+            for index, row in enumerate(rows):
+                label, value = row[0], row[1]
+                details = row[2] if len(row) > 2 else []
+                last = index == len(rows) - 1
+                lines.append(f"{'└' if last else '├'} {esc(label)}: <b>{esc(value)}</b>")
+                rail = "    " if last else "│   "
+                for detail in details:
+                    lines.append(f"{rail}<i>• {esc(detail)}</i>")
         lines += ["", f"🕐 <i>{self._get_timestamp()}</i>"]
         return await self._dispatch("daily_stats", "\n".join(lines))
 
