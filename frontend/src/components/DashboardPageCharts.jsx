@@ -1052,188 +1052,169 @@ export function VpnCard({
   ).length;
   const offlineInstances = Math.max(0, instances.length - onlineInstances);
 
+  const footer = `${instances.length || 1} ${t(
+    "dashboard.charts.instances",
+    "instance(s)",
+  )}${
+    instances.length > 0
+      ? ` \u2022 ${onlineInstances} ${t("dashboard.charts.online", "online")}${
+          offlineInstances > 0
+            ? ` \u2022 ${offlineInstances} ${t("dashboard.charts.offline", "offline")}`
+            : ""
+        }`
+      : ""
+  }`;
+
   return (
-    <div
-      className="group bg-theme-card border border-theme rounded-xl p-4 flex flex-col gap-3 cursor-pointer hover:border-theme-primary/60 hover:shadow-md transition-all h-full min-h-0"
+    <ChartCard
+      icon={Shield}
+      title={t("dashboard.charts.vpn", "VPN Proxy")}
       onClick={() => navigate("/vpn-proxy")}
+      footer={footer}
+      tabs={
+        <InstanceToggle
+          instances={instances}
+          value={selectedId}
+          onChange={setSelectedId}
+          allLabel={t("dashboard.charts.all", "All")}
+        />
+      }
     >
-      <div className="flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <Shield className="w-5 h-5 text-theme-primary shrink-0" />
-          <h3 className="text-sm font-semibold text-theme-text truncate">
-            {t("dashboard.charts.vpn", "VPN Proxy")}
-          </h3>
-        </div>
-        <ChevronRight className="w-4 h-4 text-theme-text-muted group-hover:text-theme-primary transition-colors shrink-0" />
-      </div>
-
-      <InstanceToggle
-        instances={instances}
-        value={selectedId}
-        onChange={setSelectedId}
-        allLabel={t("dashboard.charts.all", "All")}
-      />
-
-      <div className="flex items-center justify-around w-full px-2 sm:px-4 shrink-0">
-        <div className="flex flex-col items-center gap-2">
+      <div className="flex items-center justify-around w-full px-2 sm:px-4 flex-wrap gap-4 sm:gap-6 xl:gap-8">
+        <div className="flex flex-col items-center gap-1">
           <MiniRing
             percent={total > 0 ? (running / total) * 100 : 0}
             color="#22c55e"
-            size={80}
+            size={76}
             thickness={10}
             centerLabel={running}
           />
-          <span className="text-[10px] uppercase tracking-wide text-theme-text-muted">
+          <span className="text-[9px] uppercase tracking-wide text-theme-text-muted">
             {t("dashboard.charts.running", "Running")}
           </span>
         </div>
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-1">
           <MiniRing
             percent={total > 0 ? (connected / total) * 100 : 0}
             color="#22d3ee"
-            size={80}
+            size={76}
             thickness={10}
             centerLabel={connected}
           />
-          <span className="text-[10px] uppercase tracking-wide text-theme-text-muted">
+          <span className="text-[9px] uppercase tracking-wide text-theme-text-muted">
             {t("dashboard.charts.connected", "Connected")}
           </span>
         </div>
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-1">
           <MiniRing
             percent={total > 0 ? (stopped / total) * 100 : 0}
             color="#ef4444"
-            size={80}
+            size={76}
             thickness={10}
             centerLabel={stopped}
           />
-          <span className="text-[10px] uppercase tracking-wide text-theme-text-muted">
+          <span className="text-[9px] uppercase tracking-wide text-theme-text-muted">
             {t("dashboard.charts.stopped", "Stopped")}
           </span>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 shrink-0">
-        <StatTile
-          label={t("dashboard.charts.total", "Total")}
-          value={total}
-          color="var(--theme-primary)"
-          subLabelText={
-            showPerInstanceMiniLabels ? buildPerInstanceMiniLabel("total") : ""
-          }
-        />
-        <StatTile
-          label={t("dashboard.charts.running", "Running")}
-          value={running}
-          color="#22c55e"
-          subLabelText={
-            showPerInstanceMiniLabels
+      <StatGrid
+        tiles={[
+          {
+            label: t("dashboard.charts.total", "Total"),
+            value: total,
+            color: "var(--theme-primary)",
+            subLabelText: showPerInstanceMiniLabels
+              ? buildPerInstanceMiniLabel("total")
+              : "",
+          },
+          {
+            label: t("dashboard.charts.running", "Running"),
+            value: running,
+            color: "#22c55e",
+            subLabelText: showPerInstanceMiniLabels
               ? buildPerInstanceMiniLabel("running")
-              : ""
-          }
-        />
-        <StatTile
-          label={t("dashboard.charts.connected", "Connected")}
-          value={connected}
-          color="#22d3ee"
-          subLabelText={
-            showPerInstanceMiniLabels
+              : "",
+          },
+          {
+            label: t("dashboard.charts.connected", "Connected"),
+            value: connected,
+            color: "#22d3ee",
+            subLabelText: showPerInstanceMiniLabels
               ? buildPerInstanceMiniLabel("connected")
-              : ""
-          }
-        />
-        <StatTile
-          label={t("dashboard.charts.stopped", "Stopped")}
-          value={stopped}
-          color="#ef4444"
-          subLabelText={
-            showPerInstanceMiniLabels
+              : "",
+          },
+          {
+            label: t("dashboard.charts.stopped", "Stopped"),
+            value: stopped,
+            color: "#ef4444",
+            subLabelText: showPerInstanceMiniLabels
               ? buildPerInstanceMiniLabel("stopped")
-              : ""
-          }
-        />
-        <StatTile
-          label={t("dashboard.charts.providers", "Providers")}
-          value={providers}
-          color="#a78bfa"
-          subLabelText={
-            showPerInstanceMiniLabels
+              : "",
+          },
+          {
+            label: t("dashboard.charts.providers", "Providers"),
+            value: providers,
+            color: "#a78bfa",
+            subLabelText: showPerInstanceMiniLabels
               ? buildPerInstanceMiniLabel("providers")
-              : ""
-          }
-        />
-        <StatTile
-          label={t("dashboard.charts.clients", "Clients")}
-          value={clients}
-          color="#f59e0b"
-          subLabelText={
-            showPerInstanceMiniLabels
+              : "",
+          },
+          {
+            label: t("dashboard.charts.clients", "Clients"),
+            value: clients,
+            color: "#f59e0b",
+            subLabelText: showPerInstanceMiniLabels
               ? buildPerInstanceMiniLabel("clients")
-              : ""
-          }
-          tooltip={
-            clientGroups.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
-                <div
-                  className={`grid gap-x-4 gap-y-1.5 ${
-                    clientGroups.length > 6 ? "grid-cols-2" : "grid-cols-1"
-                  }`}
-                >
-                  {clientGroups.slice(0, 16).map((g) => (
-                    <div
-                      key={`vpn-tt-${g.parentId}`}
-                      className="flex items-center gap-2 min-w-0"
-                    >
-                      <span className="text-[11px] font-semibold text-theme-text truncate shrink-0 max-w-[110px]">
-                        {g.parentName}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1 min-w-0">
-                        {g.names.slice(0, 3).map((n) => (
-                          <span
-                            key={`tt-${g.parentId}-${n}`}
-                            className="adm-num text-[10px] px-1.5 py-0.5 rounded-md border border-theme bg-theme-hover text-theme-text truncate max-w-[130px]"
-                            title={n}
-                          >
-                            {n}
-                          </span>
-                        ))}
-                        {g.names.length > 3 && (
-                          <span className="text-[10px] text-theme-text-muted">
-                            +{g.names.length - 3}
-                          </span>
-                        )}
+              : "",
+            tooltip:
+              clientGroups.length > 0 ? (
+                <div className="flex flex-col gap-1.5">
+                  <div
+                    className={`grid gap-x-4 gap-y-1.5 ${
+                      clientGroups.length > 6 ? "grid-cols-2" : "grid-cols-1"
+                    }`}
+                  >
+                    {clientGroups.slice(0, 16).map((g) => (
+                      <div
+                        key={`vpn-tt-${g.parentId}`}
+                        className="flex items-center gap-2 min-w-0"
+                      >
+                        <span className="text-[11px] font-semibold text-theme-text truncate shrink-0 max-w-[110px]">
+                          {g.parentName}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1 min-w-0">
+                          {g.names.slice(0, 3).map((n) => (
+                            <span
+                              key={`tt-${g.parentId}-${n}`}
+                              className="adm-num text-[10px] px-1.5 py-0.5 rounded-md border border-theme bg-theme-hover text-theme-text truncate max-w-[130px]"
+                              title={n}
+                            >
+                              {n}
+                            </span>
+                          ))}
+                          {g.names.length > 3 && (
+                            <span className="text-[10px] text-theme-text-muted">
+                              +{g.names.length - 3}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                  {clientGroups.length > 16 && (
+                    <p className="text-[10px] text-theme-text-muted text-center pt-1">
+                      +{clientGroups.length - 16}{" "}
+                      {t("dashboard.charts.more", "more")}
+                    </p>
+                  )}
                 </div>
-                {clientGroups.length > 16 && (
-                  <p className="text-[10px] text-theme-text-muted text-center pt-1">
-                    +{clientGroups.length - 16}{" "}
-                    {t("dashboard.charts.more", "more")}
-                  </p>
-                )}
-              </div>
-            ) : null
-          }
-        />
-      </div>
-
-      <div className="text-[11px] text-theme-text-muted text-center border-t border-theme pt-2 mt-auto shrink-0">
-        {instances.length || 1} {t("dashboard.charts.instances", "instance(s)")}
-        {instances.length > 0 && (
-          <>
-            {" \u2022 "}
-            {onlineInstances} {t("dashboard.charts.online", "online")}
-            {offlineInstances > 0 && (
-              <>
-                {" \u2022 "}
-                {offlineInstances} {t("dashboard.charts.offline", "offline")}
-              </>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+              ) : null,
+          },
+        ]}
+      />
+    </ChartCard>
   );
 }
 
