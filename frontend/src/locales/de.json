@@ -71,6 +71,9 @@
     "groupUngrouped": "Ungruppiert",
     "all": "ALLE",
     "cards": {
+      "traffic": "Traffic-Übersicht",
+      "vpnMap": "VPN-Verbindungskarte",
+      "vpn": "VPN-Proxy",
       "servers": "Server",
       "plex": "Plex",
       "vodSync": "VoD Sync",
@@ -83,13 +86,18 @@
       "vodPortal": "VoD Portal"
     },
     "layout": {
-      "edit": "Layout bearbeiten",
-      "done": "Fertig",
-      "reset": "Zurücksetzen",
-      "moveUp": "Nach oben",
-      "moveDown": "Nach unten",
-      "hide": "Karte ausblenden",
-      "show": "Karte einblenden"
+      "title": "Dashboard anpassen",
+      "hint": "Zum Sortieren ziehen, mit dem Auge Blöcke ein- oder ausblenden.",
+      "drag": "Zum Verschieben ziehen",
+      "reset": "Anordnung zurücksetzen",
+      "resetShort": "Zurücksetzen",
+      "resetHint": "Anordnung zurücksetzen: alle Blöcke wieder in der Standardreihenfolge anzeigen",
+      "resetDone": "Anordnung zurückgesetzt.",
+      "hide": "Block ausblenden",
+      "show": "Block einblenden",
+      "notConfigured": "Nicht konfiguriert",
+      "notConfiguredHint": "Noch nichts anzuzeigen: dieses Modul ist nicht konfiguriert.",
+      "visibleCount": "{{count}} von {{total}} sichtbar"
     },
     "charts": {
       "plex": "Plex-Aktivität",
