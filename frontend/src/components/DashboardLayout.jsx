@@ -15,7 +15,6 @@ import {
   Eye,
   EyeOff,
   Film,
-  Globe,
   GripVertical,
   HardDrive,
   Palette,
@@ -46,13 +45,7 @@ const CARD_SPAN = "xl:col-span-4 2xl:col-span-3";
 // Default order of the dashboard. `span` decides how wide a block is in the 12 column grid.
 export const DASHBOARD_BLOCKS = [
   { id: "traffic", icon: TrendingUp, label: "Traffic Overview", span: "col-span-full" },
-  {
-    id: "vpnMap",
-    icon: Globe,
-    label: "VPN Connection Map",
-    span: "sm:col-span-2 xl:col-span-8 2xl:col-span-6 lg:min-h-[460px] 2xl:min-h-[500px]",
-  },
-  { id: "vpn", icon: Shield, label: "VPN Proxy", span: CARD_SPAN },
+  { id: "vpn", icon: Shield, label: "VPN Proxy", span: "col-span-full" },
   { id: "servers", icon: Server, label: "Servers", span: CARD_SPAN },
   { id: "plex", icon: Activity, label: "Plex", span: CARD_SPAN },
   { id: "vodSync", icon: Film, label: "VoD Sync", span: CARD_SPAN },
@@ -68,8 +61,22 @@ export const DASHBOARD_BLOCKS = [
 const BLOCKS_BY_ID = Object.fromEntries(DASHBOARD_BLOCKS.map((b) => [b.id, b]));
 const DEFAULT_ORDER = DASHBOARD_BLOCKS.map((b) => b.id);
 const PAGE_CARD_IDS = DEFAULT_ORDER.filter(
-  (id) => !["traffic", "vpnMap", "vpn"].includes(id),
+  (id) => !["traffic", "vpn"].includes(id),
 );
+
+// The VPN map and the VPN proxy card used to be two blocks; they are one panel now ("vpn", at the map's place).
+// Of the old pair the map decides whether the panel was hidden.
+function upgradeSaved(saved) {
+  const order = Array.isArray(saved.order) ? saved.order : [];
+  const hidden = Array.isArray(saved.hidden) ? saved.hidden : [];
+  if (!order.includes("vpnMap")) return { order, hidden };
+  return {
+    order: order.filter((id) => id !== "vpn").map((id) => (id === "vpnMap" ? "vpn" : id)),
+    hidden: hidden.includes("vpnMap")
+      ? [...hidden.filter((id) => id !== "vpnMap" && id !== "vpn"), "vpn"]
+      : hidden.filter((id) => id !== "vpn"),
+  };
+}
 
 // Saved order first; blocks that are new since then go behind their predecessor of the default order.
 function mergeOrder(saved) {
@@ -98,10 +105,11 @@ function readJson(key) {
 function loadLayout() {
   const saved = readJson(STORAGE_KEY);
   if (saved && typeof saved === "object") {
+    const upgraded = upgradeSaved(saved);
     return {
-      order: mergeOrder(saved.order),
-      hidden: (Array.isArray(saved.hidden) ? saved.hidden : []).filter(
-        (id) => BLOCKS_BY_ID[id],
+      order: mergeOrder(upgraded.order),
+      hidden: upgraded.hidden.filter(
+        (id, index, all) => BLOCKS_BY_ID[id] && all.indexOf(id) === index,
       ),
     };
   }
@@ -115,10 +123,7 @@ function loadLayout() {
   );
   const visibility = readJson("dashboardVisibility") || {};
   if (visibility.trafficChart === false) hidden.add("traffic");
-  if (visibility.vpnMap === false) {
-    hidden.add("vpnMap");
-    hidden.add("vpn");
-  }
+  if (visibility.vpnMap === false) hidden.add("vpn");
   if (visibility.pageCharts === false) PAGE_CARD_IDS.forEach((id) => hidden.add(id));
   return { order: mergeOrder(readJson("dashboardCardOrder")), hidden: [...hidden] };
 }

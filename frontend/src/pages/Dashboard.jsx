@@ -15,8 +15,8 @@ import { api } from "@/services/api";
 import { uploaderApi } from "@/services/uploaderApi";
 import { arrActivityApi } from "@/services/arrActivityApi";
 import DashboardTrafficCards from "@/components/DashboardTrafficCards";
-import DashboardVpnMap from "@/components/DashboardVpnMap";
-import { VpnCard, DASHBOARD_PAGE_CARDS } from "@/components/DashboardPageCharts";
+import DashboardVpnPanel from "@/components/DashboardVpnPanel";
+import { DASHBOARD_PAGE_CARDS } from "@/components/DashboardPageCharts";
 import {
   DashboardLayoutProvider,
   DashboardGrid,
@@ -505,13 +505,12 @@ export default function Dashboard() {
                 refreshing={trafficFetching}
               />
             ) : null,
-            vpnMap: vpnConnectionStatus?.connected ? (
-              <DashboardVpnMap
+            vpn: vpnConnectionStatus?.connected ? (
+              <DashboardVpnPanel
                 containers={vpnContainers}
                 vpnInfoMap={vpnInfoMap}
               />
             ) : null,
-            vpn: vpnConnectionStatus?.connected ? <VpnCard /> : null,
             ...Object.fromEntries(
               Object.entries(DASHBOARD_PAGE_CARDS).map(([id, Card]) => [
                 id,

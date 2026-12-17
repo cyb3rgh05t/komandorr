@@ -98,7 +98,6 @@
     "all": "ALL",
     "cards": {
       "traffic": "Traffic Overview",
-      "vpnMap": "VPN Connection Map",
       "vpn": "VPN Proxy",
       "servers": "Servers",
       "plex": "Plex",

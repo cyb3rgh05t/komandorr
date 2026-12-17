@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+# [Unreleased]
+
+### 🎨 UI/UX Improvements
+
+**VPN panel**
+• The VPN Connection Map and the VPN Proxy card are one dashboard block now: connection map on the left, VPN numbers on the right, one header
+• Saved dashboard layouts are migrated automatically
+
 # [4.1.0](https://github.com/cyb3rgh05t/komandorr/compare/v4.0.0...v4.1.0) (2026-12-17)
 
 ### ✨ New Features

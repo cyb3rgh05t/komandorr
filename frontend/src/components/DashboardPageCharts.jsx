@@ -811,6 +811,7 @@ export function VpnCard({
   vpnInfoMap: vpnInfoMapProp,
   depsMap: depsMapProp,
   instances: instancesProp,
+  embedded = false,
 }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -1036,7 +1037,7 @@ export function VpnCard({
   ).length;
   const offlineInstances = Math.max(0, instances.length - onlineInstances);
 
-  const footer = `${instances.length || 1} ${t(
+  const instancesLine = `${instances.length || 1} ${t(
     "dashboard.charts.instances",
     "instance(s)",
   )}${
@@ -1049,21 +1050,17 @@ export function VpnCard({
       : ""
   }`;
 
-  return (
-    <ChartCard
-      icon={Shield}
-      title={t("dashboard.charts.vpn", "VPN Proxy")}
-      onClick={() => navigate("/vpn-proxy")}
-      footer={footer}
-      tabs={
-        <InstanceToggle
-          instances={instances}
-          value={selectedId}
-          onChange={setSelectedId}
-          allLabel={t("dashboard.charts.all", "All")}
-        />
-      }
-    >
+  const instanceTabs = (
+    <InstanceToggle
+      instances={instances}
+      value={selectedId}
+      onChange={setSelectedId}
+      allLabel={t("dashboard.charts.all", "All")}
+    />
+  );
+
+  const content = (
+    <>
       <div className="flex items-center justify-around w-full px-2 sm:px-4 flex-wrap gap-4 sm:gap-6 xl:gap-8">
         <div className="flex flex-col items-center gap-1">
           <MiniRing
@@ -1198,6 +1195,30 @@ export function VpnCard({
           },
         ]}
       />
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div className="h-full flex flex-col gap-3 p-4 overflow-y-auto min-h-0">
+        {instanceTabs}
+        <div className="flex flex-col items-center gap-2.5">{content}</div>
+        <div className="adm-num mt-auto pt-2.5 border-t border-theme text-[11px] text-theme-text-muted text-center">
+          {instancesLine}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <ChartCard
+      icon={Shield}
+      title={t("dashboard.charts.vpn", "VPN Proxy")}
+      onClick={() => navigate("/vpn-proxy")}
+      footer={instancesLine}
+      tabs={instanceTabs}
+    >
+      {content}
     </ChartCard>
   );
 }

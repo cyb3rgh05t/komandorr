@@ -132,7 +132,11 @@ const COUNTRY_COORDS = {
 const GEO_URL =
   "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
 
-export default function DashboardVpnMap({ containers = [], vpnInfoMap = {} }) {
+export default function DashboardVpnMap({
+  containers = [],
+  vpnInfoMap = {},
+  embedded = false,
+}) {
   const [activeMarker, setActiveMarker] = useState(null);
   const [position, setPosition] = useState({ coordinates: [10, 20], zoom: 1 });
 
@@ -224,7 +228,13 @@ export default function DashboardVpnMap({ containers = [], vpnInfoMap = {} }) {
 
   if (markers.length === 0) {
     return (
-      <div className="bg-theme-card border border-theme rounded-xl p-6 text-center">
+      <div
+        className={
+          embedded
+            ? "h-full flex flex-col items-center justify-center text-center p-6"
+            : "bg-theme-card border border-theme rounded-xl p-6 text-center"
+        }
+      >
         <Globe className="w-8 h-8 text-theme-text-muted mx-auto mb-2 opacity-30" />
         <p className="text-sm text-theme-text-muted">
           No active VPN connections to display
@@ -233,41 +243,56 @@ export default function DashboardVpnMap({ containers = [], vpnInfoMap = {} }) {
     );
   }
 
-  return (
-    <div className="adm-panel bg-theme-card border border-theme rounded-xl overflow-hidden h-full flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between mx-4 mt-3.5 pb-2.5 border-b border-theme shrink-0">
-        <div className="flex items-center gap-2.5">
-          <Globe className="w-[18px] h-[18px] text-theme-primary" />
-          <span className="text-[15px] font-semibold text-theme-text">
-            VPN Connection Map
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-theme-hover rounded-full">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-            <span className="text-[10px] text-theme-text-muted font-medium">
-              {markers.length} {markers.length === 1 ? "location" : "locations"}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-theme-hover rounded-full">
-            <Shield className="w-2.5 h-2.5 text-theme-primary" />
-            <span className="text-[10px] text-theme-text-muted font-medium">
-              {uniqueIps} {uniqueIps === 1 ? "IP" : "IPs"}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-theme-hover rounded-full">
-            <Server className="w-2.5 h-2.5 text-theme-text-muted" />
-            <span className="text-[10px] text-theme-text-muted font-medium">
-              {vpnConnections.length}{" "}
-              {vpnConnections.length === 1 ? "tunnel" : "tunnels"}
-            </span>
-          </div>
-        </div>
+  const badges = (
+    <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 px-2 py-0.5 bg-theme-hover rounded-full">
+        <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+        <span className="text-[10px] text-theme-text-muted font-medium">
+          {markers.length} {markers.length === 1 ? "location" : "locations"}
+        </span>
       </div>
+      <div className="flex items-center gap-1.5 px-2 py-0.5 bg-theme-hover rounded-full">
+        <Shield className="w-2.5 h-2.5 text-theme-primary" />
+        <span className="text-[10px] text-theme-text-muted font-medium">
+          {uniqueIps} {uniqueIps === 1 ? "IP" : "IPs"}
+        </span>
+      </div>
+      <div className="flex items-center gap-1.5 px-2 py-0.5 bg-theme-hover rounded-full">
+        <Server className="w-2.5 h-2.5 text-theme-text-muted" />
+        <span className="text-[10px] text-theme-text-muted font-medium">
+          {vpnConnections.length}{" "}
+          {vpnConnections.length === 1 ? "tunnel" : "tunnels"}
+        </span>
+      </div>
+    </div>
+  );
+
+  return (
+    <div
+      className={
+        embedded
+          ? "h-full flex flex-col min-h-0"
+          : "adm-panel bg-theme-card border border-theme rounded-xl overflow-hidden h-full flex flex-col"
+      }
+    >
+      {/* Header (standalone only; the combined VPN panel has its own) */}
+      {!embedded && (
+        <div className="flex items-center justify-between mx-4 mt-3.5 pb-2.5 border-b border-theme shrink-0">
+          <div className="flex items-center gap-2.5">
+            <Globe className="w-[18px] h-[18px] text-theme-primary" />
+            <span className="text-[15px] font-semibold text-theme-text">
+              VPN Connection Map
+            </span>
+          </div>
+          {badges}
+        </div>
+      )}
 
       {/* Map */}
       <div className="relative flex-1 min-h-0 flex flex-col">
+        {embedded && (
+          <div className="absolute top-3 left-3 z-20">{badges}</div>
+        )}
         <div className="vpn-map-fade absolute inset-0 pointer-events-none z-10">
           <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-theme-card/80 to-transparent" />
           <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-theme-card/80 to-transparent" />

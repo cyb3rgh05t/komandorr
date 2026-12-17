@@ -72,7 +72,6 @@
     "all": "ALLE",
     "cards": {
       "traffic": "Traffic-Übersicht",
-      "vpnMap": "VPN-Verbindungskarte",
       "vpn": "VPN-Proxy",
       "servers": "Server",
       "plex": "Plex",
