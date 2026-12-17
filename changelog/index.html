@@ -1541,8 +1541,34 @@
 
 
 <h1 id="changelogmd">CHANGELOG.md<a class="headerlink" href="#changelogmd" title="Permanent link">&para;</a></h1>
-<h1 id="400-2026-12-14"><a href="https://github.com/cyb3rgh05t/komandorr/compare/v3.3.0...v4.0.0">4.0.0</a> (2026-12-14)<a class="headerlink" href="#400-2026-12-14" title="Permanent link">&para;</a></h1>
+<h1 id="410-2026-12-17"><a href="https://github.com/cyb3rgh05t/komandorr/compare/v4.0.0...v4.1.0">4.1.0</a> (2026-12-17)<a class="headerlink" href="#410-2026-12-17" title="Permanent link">&para;</a></h1>
 <h3 id="new-features">✨ New Features<a class="headerlink" href="#new-features" title="Permanent link">&para;</a></h3>
+<p><strong>Dashboard drag and drop</strong>
+• Every dashboard block can be moved: Traffic Overview, VPN Connection Map, VPN Proxy and all page cards live in one grid
+• Admin-panel style dragging: grab the grip at the top or the card header, the block floats at the pointer, the others move aside and the page scrolls at the window edge (touch uses the grip only)
+• Order and hidden blocks are stored per browser; a reset icon appears in the header once the layout was changed
+• Settings of the previous dashboard (card order, hidden cards, visibility switches) are migrated automatically</p>
+<p><strong>New customize dialog</strong>
+• Lists all 13 blocks with icon, drag handle and an eye toggle to show or hide them
+• Modules that are not configured are marked; counter of shown blocks and a reset button
+• Removed outdated entries (statistics card, "Page Charts" switch)</p>
+<p><strong>Daily Stats</strong>
+• Errors are explained: which service, VPN, NFS or Posterizarr instance failed, why, how often and at which times
+• Sectioned post (Streams, Errors, Posterizarr, Traffic, UnionFS, Activity)
+• UnionFS shown per mount (free of total, % used)</p>
+<h3 id="uiux-improvements">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements" title="Permanent link">&para;</a></h3>
+<p><strong>Telegram messages</strong>
+• All notification posts use the same tree layout with bold values; values are HTML-escaped</p>
+<p><strong>Dashboard</strong>
+• Wider content column (2600 px)
+• Traffic Overview fits up to 6 services by shrinking cards step by step; the paging chevrons appear when cards do not fit (cards per page follow the panel width)
+• VPN Proxy card uses the shared card and tile layout</p>
+<p><strong>Settings</strong>
+• The "Unsaved changes" bar sits under the settings menu on desktop</p>
+<p><strong>Storage</strong>
+• RAID and ZFS status are shown side by side so the ZFS row is no longer clipped</p>
+<h1 id="400-2026-12-14"><a href="https://github.com/cyb3rgh05t/komandorr/compare/v3.3.0...v4.0.0">4.0.0</a> (2026-12-14)<a class="headerlink" href="#400-2026-12-14" title="Permanent link">&para;</a></h1>
+<h3 id="new-features_1">✨ New Features<a class="headerlink" href="#new-features_1" title="Permanent link">&para;</a></h3>
 <p><strong>VOD Sync reads the VOD panel (Nimbus Admin API)</strong>
 • Live connections now come from the panel's <code>live_connections</code> action instead of Plex
 • New <code>vod_panel</code> settings (URL, access code, API key) with connection test
@@ -1555,7 +1581,7 @@
 • Configurable report time; modules that are not configured are omitted</p>
 <p><strong>Posterizarr</strong>
 • Telegram notification when a run finished and created items (with per-type breakdown)</p>
-<h3 id="uiux-improvements">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements" title="Permanent link">&para;</a></h3>
+<h3 id="uiux-improvements_1">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_1" title="Permanent link">&para;</a></h3>
 <p><strong>StreamNet admin panel design</strong>
 • New default <code>streamnet</code> theme (flat surfaces, neutral grey, amber accent) – the only theme
 • Admin-style top bar with breadcrumb, "Live" pill and clock; wide content column
@@ -1577,7 +1603,7 @@
 <h3 id="bug-fixes">🐛 Bug Fixes<a class="headerlink" href="#bug-fixes" title="Permanent link">&para;</a></h3>
 <p>• Traffic agent: stop log spam and auto-shut down for removed services</p>
 <h1 id="330-2026-04-05"><a href="https://github.com/cyb3rgh05t/komandorr/compare/v3.2.0...v3.3.0">3.3.0</a> (2026-04-05)<a class="headerlink" href="#330-2026-04-05" title="Permanent link">&para;</a></h1>
-<h3 id="new-features_1">✨ New Features<a class="headerlink" href="#new-features_1" title="Permanent link">&para;</a></h3>
+<h3 id="new-features_2">✨ New Features<a class="headerlink" href="#new-features_2" title="Permanent link">&para;</a></h3>
 <p><strong>VPN Proxy Monitoring</strong>
 • New VPN Proxy page with connection status, protocol info, and server details
 • VPN Proxy Monitor page with real-time connection tracking
@@ -1604,7 +1630,7 @@
 • Major Settings page redesign with expanded configuration sections
 • Personal theme customization support
 • Improved settings UI layout and organization</p>
-<h3 id="uiux-improvements_1">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_1" title="Permanent link">&para;</a></h3>
+<h3 id="uiux-improvements_2">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_2" title="Permanent link">&para;</a></h3>
 <p><strong>Sidebar</strong>
 • Improved sidebar scrolling behavior
 • Updated sidebar styling and navigation structure</p>
@@ -1636,7 +1662,7 @@
 • Updated docker-compose.yml with new service ports and configuration
 • Bumped project version to 3.3.0 across backend, frontend, and release metadata</p>
 <h1 id="320-2026-01-14"><a href="https://github.com/cyb3rgh05t/komandorr/compare/v3.1.0...v3.2.0">3.2.0</a> (2026-01-14)<a class="headerlink" href="#320-2026-01-14" title="Permanent link">&para;</a></h1>
-<h3 id="uiux-improvements_2">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_2" title="Permanent link">&para;</a></h3>
+<h3 id="uiux-improvements_3">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_3" title="Permanent link">&para;</a></h3>
 <p><strong>Colored Table Headers</strong>
 • <strong>Unified table styling across all pages</strong>
 ◦ Added colored headers with icons and badges to all major tables
@@ -1682,7 +1708,7 @@
 • All translations available in English and German</p>
 <hr />
 <h1 id="310-2025-12-24"><a href="https://github.com/cyb3rgh05t/komandorr/compare/v3.0.0...v3.1.0">3.1.0</a> (2025-12-24)<a class="headerlink" href="#310-2025-12-24" title="Permanent link">&para;</a></h1>
-<h3 id="uiux-improvements_3">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_3" title="Permanent link">&para;</a></h3>
+<h3 id="uiux-improvements_4">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_4" title="Permanent link">&para;</a></h3>
 <p><strong>ArrActivity Page Enhancements</strong>
 • <strong>Enhanced download table</strong>
 ◦ Added Quality and Protocol columns for better download visibility
@@ -1840,7 +1866,7 @@
 ◦ Prevents orphaned invite codes cluttering the dashboard
 ◦ Delete user action now checks for remaining users on invite
 ◦ Cascade deletion keeps invite database clean</p>
-<h3 id="uiux-improvements_4">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_4" title="Permanent link">&para;</a></h3>
+<h3 id="uiux-improvements_5">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_5" title="Permanent link">&para;</a></h3>
 <p><strong>Navigation Updates</strong></p>
 <p>• <strong>nav: Plex-specific naming</strong>
 ◦ "VOD Activity" renamed to "Plex Activity"
@@ -2049,7 +2075,7 @@
 ◦ <code>POST /api/invites/users/{id}/refresh</code> - Refresh user info from Plex
 ◦ <code>DELETE /api/invites/users/{id}</code> - Remove user from Plex
 ◦ <code>PUT /api/invites/users/{id}/expiration</code> - Update user expiration</p>
-<h3 id="uiux-improvements_5">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_5" title="Permanent link">&para;</a></h3>
+<h3 id="uiux-improvements_6">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_6" title="Permanent link">&para;</a></h3>
 <p>• <strong>skeleton-loading: Enhanced loading states</strong>
 ◦ Replaced spinner loaders with skeleton cards across UserAccounts page
 ◦ Skeleton cards match actual card layouts (avatar, text, badges, buttons)
@@ -2182,7 +2208,7 @@
 ◦ Kept only essential container params (PGID, PUID, TZ, TERM, HOST, PORT, DEBUG)
 ◦ CORS moved back to environment variables (deployment-level security setting)
 ◦ Simplified .env.example to server parameters only with migration comments</p>
-<h3 id="uiux-improvements_6">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_6" title="Permanent link">&para;</a></h3>
+<h3 id="uiux-improvements_7">🎨 UI/UX Improvements<a class="headerlink" href="#uiux-improvements_7" title="Permanent link">&para;</a></h3>
 <p><strong>New Features</strong></p>
 <p>• <strong>monitor: Clickable service cards</strong>
 ◦ Service cards now link directly to service URLs
