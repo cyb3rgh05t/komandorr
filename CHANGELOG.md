@@ -4,6 +4,10 @@
 
 ### 🎨 UI/UX Improvements
 
+**Traffic Overview**
+• The service cards can be dragged into a new order (grip on each card or drag the card); the order is saved with the dashboard layout and cleared by the layout reset button
+• Each service keeps its colour when moved
+
 **VPN panel**
 • The VPN Connection Map and the VPN Proxy card are one dashboard block now: connection map on the left, VPN numbers on the right, one header
 • Saved dashboard layouts are migrated automatically

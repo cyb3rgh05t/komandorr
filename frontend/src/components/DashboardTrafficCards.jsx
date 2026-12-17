@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ArrowUp,
@@ -12,6 +12,11 @@ import {
   Cpu,
   MemoryStick,
 } from "lucide-react";
+import {
+  applyOrder,
+  useDashboardLayout,
+  useSortDrag,
+} from "@/components/DashboardLayout";
 
 const CircularProgress = ({
   percentage,
@@ -90,6 +95,18 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
   const [panelNode, setPanelNode] = useState(null);
   const [panelWidth, setPanelWidth] = useState(0);
   const [baseSize, setBaseSize] = useState({ main: 140, side: 60 });
+
+  // The cards can be dragged into a new order (saved with the dashboard layout).
+  const { trafficOrder, moveTrafficCard } = useDashboardLayout();
+  const [cardsNode, setCardsNode] = useState(null);
+  const cardsRef = useMemo(() => ({ current: cardsNode }), [cardsNode]);
+  const serviceIdsRef = useRef([]);
+  const onMoveCard = useCallback(
+    (id, targetId, before) =>
+      moveTrafficCard(serviceIdsRef.current, id, targetId, before),
+    [moveTrafficCard],
+  );
+  useSortDrag(cardsRef, { onMove: onMoveCard });
 
   // Circle sizes follow the screen width
   useEffect(() => {
@@ -332,12 +349,18 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
     { primary: "#f59e0b", shadow: "rgba(245, 158, 11, 0.4)" }, // amber
   ];
 
-  // Get services sorted alphabetically by name
-  const allServices = [...activeServices].sort((a, b) => {
+  // Services in the saved order (drag and drop); new ones follow alphabetically
+  const alphabetical = [...activeServices].sort((a, b) => {
     const nameA = (a.name || "").toLowerCase();
     const nameB = (b.name || "").toLowerCase();
     return nameA.localeCompare(nameB);
   });
+  const alphabeticalIds = alphabetical.map((s) => String(s.id));
+  serviceIdsRef.current = alphabeticalIds;
+  const servicesById = new Map(alphabetical.map((s) => [String(s.id), s]));
+  const allServices = applyOrder(alphabeticalIds, trafficOrder).map((id) =>
+    servicesById.get(id),
+  );
 
   const layout = layoutFor(allServices.length);
   const circleSize = layout;
@@ -411,6 +434,7 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
 
         {/* Cards Container */}
         <div
+          ref={setCardsNode}
           className="flex justify-center flex-1 overflow-hidden"
           style={{ gap: layout.gap }}
         >
@@ -436,7 +460,11 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
             // Cap at 100% for display
             percentage = Math.min(percentage, 100);
 
-            const colorScheme = colors[index % colors.length];
+            const colorScheme =
+              colors[
+                Math.max(0, alphabeticalIds.indexOf(String(service.id))) %
+                  colors.length
+              ];
 
             const cpuPercent = Math.min(
               Math.round(
@@ -454,8 +482,11 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
             return (
               <div
                 key={service.id || index}
-                className="relative group transition-all duration-300 rounded-xl border border-theme bg-theme-hover/30 px-3 sm:px-4 py-3 sm:py-4"
+                data-sort-id={String(service.id)}
+                data-sort-self="true"
+                className="relative group transition-all duration-300 rounded-xl border border-theme bg-theme-hover/30 px-3 sm:px-4 py-3 sm:py-4 cursor-grab"
               >
+                <span className="sort-grip" aria-hidden="true" />
                 {/* Circles row: CPU - Traffic - RAM (each with label above) */}
                 <div className="flex items-end justify-center gap-2 sm:gap-3 mb-3 sm:mb-4">
                   {/* CPU column */}

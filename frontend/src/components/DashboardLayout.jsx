@@ -93,6 +93,14 @@ function mergeOrder(saved) {
   return result;
 }
 
+// Puts `ids` in the order of `saved`; ids that are not in `saved` follow in their given order.
+export function applyOrder(ids, saved) {
+  const known = (Array.isArray(saved) ? saved : []).filter((id) =>
+    ids.includes(id),
+  );
+  return [...known, ...ids.filter((id) => !known.includes(id))];
+}
+
 function readJson(key) {
   try {
     const raw = localStorage.getItem(key);
@@ -111,6 +119,9 @@ function loadLayout() {
       hidden: upgraded.hidden.filter(
         (id, index, all) => BLOCKS_BY_ID[id] && all.indexOf(id) === index,
       ),
+      traffic: Array.isArray(saved.traffic)
+        ? saved.traffic.filter((id) => typeof id === "string")
+        : [],
     };
   }
 
@@ -125,7 +136,11 @@ function loadLayout() {
   if (visibility.trafficChart === false) hidden.add("traffic");
   if (visibility.vpnMap === false) hidden.add("vpn");
   if (visibility.pageCharts === false) PAGE_CARD_IDS.forEach((id) => hidden.add(id));
-  return { order: mergeOrder(readJson("dashboardCardOrder")), hidden: [...hidden] };
+  return {
+    order: mergeOrder(readJson("dashboardCardOrder")),
+    hidden: [...hidden],
+    traffic: [],
+  };
 }
 
 const DashboardLayoutContext = createContext(null);
@@ -133,7 +148,7 @@ const DashboardLayoutContext = createContext(null);
 export function DashboardLayoutProvider({ children }) {
   const [layout, setLayout] = useState(loadLayout);
   const [emptyIds, setEmptyIds] = useState([]);
-  const { order, hidden } = layout;
+  const { order, hidden, traffic } = layout;
 
   useEffect(() => {
     try {
@@ -158,6 +173,25 @@ export function DashboardLayoutProvider({ children }) {
     });
   }, []);
 
+  // Order of the cards in the Traffic Overview (service ids). `defaultIds` is the unsorted list of the
+  // services on screen; the current order is derived from the saved one, so services without a saved place
+  // (new ones) keep a stable position and fast pointer moves never work with an outdated order.
+  const moveTrafficCard = useCallback((defaultIds, id, targetId, before) => {
+    setLayout((prev) => {
+      if (id === targetId) return prev;
+      const rest = applyOrder(defaultIds, prev.traffic).filter(
+        (value) => value !== id,
+      );
+      const at = rest.indexOf(targetId);
+      if (at < 0) return prev;
+      rest.splice(before ? at : at + 1, 0, id);
+      return rest.length === prev.traffic.length &&
+        rest.every((value, i) => value === prev.traffic[i])
+        ? prev
+        : { ...prev, traffic: rest };
+    });
+  }, []);
+
   const toggleHidden = useCallback((id) => {
     setLayout((prev) => ({
       ...prev,
@@ -168,25 +202,39 @@ export function DashboardLayoutProvider({ children }) {
   }, []);
 
   const resetLayout = useCallback(
-    () => setLayout({ order: DEFAULT_ORDER, hidden: [] }),
+    () => setLayout({ order: DEFAULT_ORDER, hidden: [], traffic: [] }),
     [],
   );
 
   const isCustomized =
-    hidden.length > 0 || order.some((id, index) => id !== DEFAULT_ORDER[index]);
+    hidden.length > 0 ||
+    traffic.length > 0 ||
+    order.some((id, index) => id !== DEFAULT_ORDER[index]);
 
   const value = useMemo(
     () => ({
       order,
       hidden,
+      trafficOrder: traffic,
       moveBlock,
+      moveTrafficCard,
       toggleHidden,
       resetLayout,
       isCustomized,
       emptyIds,
       setEmptyIds,
     }),
-    [order, hidden, moveBlock, toggleHidden, resetLayout, isCustomized, emptyIds],
+    [
+      order,
+      hidden,
+      traffic,
+      moveBlock,
+      moveTrafficCard,
+      toggleHidden,
+      resetLayout,
+      isCustomized,
+      emptyIds,
+    ],
   );
 
   return (
@@ -221,10 +269,14 @@ function scrollParent(start) {
 
 // Drag and drop of the direct children of `containerRef` that carry `data-sort-id`.
 // A drag starts at a grip, or (mouse and pen) at the element's header / the whole element.
-function useSortDrag(containerRef, { headerSelector = null, enabled = true } = {}) {
+// `onMove(id, targetId, before)` applies the new place; by default it reorders the dashboard blocks.
+export function useSortDrag(
+  containerRef,
+  { headerSelector = null, enabled = true, onMove = null } = {},
+) {
   const { moveBlock } = useDashboardLayout();
-  const moveRef = useRef(moveBlock);
-  moveRef.current = moveBlock;
+  const moveRef = useRef(onMove || moveBlock);
+  moveRef.current = onMove || moveBlock;
 
   useEffect(() => {
     const container = containerRef.current;

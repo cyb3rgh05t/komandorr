@@ -66,6 +66,7 @@ body.is-sorting-active * {
   transition: opacity 0.15s ease, color 0.15s ease;
 }
 .dashboard-card-slot:hover > .sort-grip,
+[data-sort-id]:hover > .sort-grip,
 .is-sorting > .sort-grip {
   opacity: 1;
   color: var(--theme-primary);
