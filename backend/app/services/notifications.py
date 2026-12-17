@@ -62,6 +62,10 @@ EVENT_LABELS = {
 }
 
 
+class _Html(str):
+    """Message value that already is Telegram HTML and must not be escaped again."""
+
+
 class NotificationService:
     """Service for sending notifications via Telegram with multi-target + topic support"""
 
@@ -97,13 +101,13 @@ class NotificationService:
         return now.strftime(f"%d.%m.%Y · %H:%M:%S {tz_name}")
 
     @staticmethod
-    def _format_error(error: str) -> str:
+    def _format_error(error: str) -> "_Html":
         """Escape *error* for Telegram HTML; several ``;``-separated problems become a bullet list."""
         parts = [html.escape(p.strip(), quote=False) for p in str(error).split(";")]
         parts = [p for p in parts if p]
         if len(parts) <= 1:
-            return parts[0] if parts else ""
-        return "\n" + "\n".join(f"  • {p}" for p in parts)
+            return _Html(f"<b>{parts[0]}</b>" if parts else "")
+        return _Html("\n" + "\n".join(f"      • {p}" for p in parts))
 
     def _check_cooldown(self, key: str) -> bool:
         """Return True if we should send (not in cooldown). Sets cooldown on call."""
@@ -308,10 +312,10 @@ class NotificationService:
         if not config.get("bot_token"):
             return False
 
-        message = (
-            "🔔 <b>Komandorr Test Notification</b>\n\n"
-            "✅ Your Telegram notifications are configured correctly!\n\n"
-            f"🕐 <i>Sent at {self._get_timestamp()}</i>"
+        message = self._format_message(
+            "🔔",
+            "Komandorr Test Notification",
+            [("✅", "Status", "Your Telegram notifications are configured correctly!")],
         )
 
         if target_id:
@@ -337,20 +341,25 @@ class NotificationService:
 
             {emoji} <b>{title}</b>
 
-            {field_emoji} <b>{field_label}:</b> {field_value}
-            ...
+            ├ {field_emoji} {field_label}: <b>{field_value}</b>
+            └ {field_emoji} {field_label}: <b>{field_value}</b>
 
-            <i>{timestamp}</i>
+            🕐 <i>{timestamp}</i>
 
         ``fields`` is a list of ``(emoji, label, value)`` tuples. Rows whose
         value is empty/None are skipped, so callers can pass optional fields
-        without conditional logic.
+        without conditional logic. Values are HTML-escaped and shown bold;
+        wrap a value in :class:`_Html` to pass ready-made markup through.
         """
-        lines = [f"{emoji} <b>{title}</b>", ""]
-        for fe, label, value in fields:
-            if value is None or value == "":
-                continue
-            lines.append(f"{fe} <b>{label}:</b> {value}")
+        rows = [(fe, label, value) for fe, label, value in fields if value not in (None, "")]
+        lines = [f"{emoji} <b>{html.escape(title, quote=False)}</b>", ""]
+        for index, (fe, label, value) in enumerate(rows):
+            branch = "└" if index == len(rows) - 1 else "├"
+            if isinstance(value, _Html):
+                shown = str(value)
+            else:
+                shown = f"<b>{html.escape(str(value), quote=False)}</b>"
+            lines.append(f"{branch} {fe} {html.escape(label, quote=False)}: {shown}")
         lines.append("")
         lines.append(f"🕐 <i>{self._get_timestamp()}</i>")
         return "\n".join(lines)
@@ -395,7 +404,11 @@ class NotificationService:
         if is_offline or is_problem:
             from app.services import daily_stats
 
-            daily_stats.record_event("service_errors")
+            daily_stats.record_error(
+                "service_errors",
+                service_name,
+                "offline" if is_offline else f"problem ({details})",
+            )
 
         message = self._format_message(
             emoji,
@@ -422,7 +435,7 @@ class NotificationService:
             "📨",
             "Invite Created",
             [
-                ("🔑", "Code", f"<code>{code}</code>"),
+                ("🔑", "Code", _Html(f"<code>{html.escape(code, quote=False)}</code>")),
                 ("👤", "By", created_by),
                 ("🖥", "Server", server_name),
                 ("🔢", "Limit", str(usage_limit) if usage_limit else "Unlimited"),
@@ -437,7 +450,7 @@ class NotificationService:
             "🎉",
             "Invite Redeemed",
             [
-                ("🔑", "Code", f"<code>{code}</code>"),
+                ("🔑", "Code", _Html(f"<code>{html.escape(code, quote=False)}</code>")),
                 ("📧", "Email", email),
                 ("🖥", "Server", server_name),
             ],
@@ -634,7 +647,7 @@ class NotificationService:
         # Daily gate is handled entirely in health_checker; no cooldown needed here
         from app.services import daily_stats
 
-        daily_stats.record_event("posterizarr_errors")
+        daily_stats.record_error("posterizarr_errors", instance_name, error)
         message = self._format_message(
             "🖼",
             "Posterizarr Error",
@@ -719,11 +732,33 @@ class NotificationService:
     # ── Daily stats ───────────────────────────────────────────────
 
     async def notify_daily_stats(
-        self, date_label: str, fields: list[tuple[str, str, str]]
+        self,
+        date_label: str,
+        sections: list[tuple[str, str, list[tuple]]],
     ) -> bool:
-        """Daily digest of the dashboard numbers; sent once per day by the health checker."""
-        message = self._format_message("📊", f"Daily Stats · {date_label}", fields)
-        return await self._dispatch("daily_stats", message)
+        """Daily digest of the dashboard numbers; sent once per day by the health checker.
+
+        ``sections`` is a list of ``(emoji, title, rows)``; a row is ``(label, value)``
+        or ``(label, value, details)`` where ``details`` are short lines shown
+        indented below the row. Rendered as a small tree per section.
+        """
+        esc = lambda text: html.escape(str(text), quote=False)
+        lines = [f"📊 <b>Daily Stats</b> · {date_label}"]
+        for emoji, title, rows in sections:
+            rows = [row for row in rows if row[1] not in (None, "")]
+            if not rows:
+                continue
+            lines += ["", f"{emoji} <b>{esc(title)}</b>"]
+            for index, row in enumerate(rows):
+                label, value = row[0], row[1]
+                details = row[2] if len(row) > 2 else []
+                last = index == len(rows) - 1
+                lines.append(f"{'└' if last else '├'} {esc(label)}: <b>{esc(value)}</b>")
+                rail = "    " if last else "│   "
+                for detail in details:
+                    lines.append(f"{rail}<i>• {esc(detail)}</i>")
+        lines += ["", f"🕐 <i>{self._get_timestamp()}</i>"]
+        return await self._dispatch("daily_stats", "\n".join(lines))
 
     # ── status tracking (unchanged) ──────────────────────────────
 

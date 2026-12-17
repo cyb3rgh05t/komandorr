@@ -87,88 +87,125 @@ const CircularProgress = ({
 const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
   const { t } = useTranslation();
   const [carouselIndex, setCarouselIndex] = useState(0);
-  const [cardsPerPage, setCardsPerPage] = useState(4);
-  const [circleSize, setCircleSize] = useState({ main: 140, side: 60 });
+  const [panelNode, setPanelNode] = useState(null);
+  const [panelWidth, setPanelWidth] = useState(0);
+  const [baseSize, setBaseSize] = useState({ main: 140, side: 60 });
 
-  // Calculate how many cards can fit and circle sizes based on screen width
+  // Circle sizes follow the screen width
   useEffect(() => {
     const calculateLayout = () => {
       const width = window.innerWidth;
-      let cards, main, side;
+      let main, side;
 
       if (width < 640) {
-        cards = 1;
         main = 150;
         side = 64;
       } else if (width < 768) {
-        cards = 2;
         main = 125;
         side = 54;
       } else if (width < 1024) {
-        cards = 2;
         main = 135;
         side = 58;
-      } else if (width < 1280) {
-        cards = 3;
-        main = 125;
-        side = 54;
       } else if (width < 1536) {
-        cards = 4;
         main = 125;
         side = 54;
       } else if (width < 1920) {
-        cards = 5;
         main = 130;
         side = 56;
       } else if (width < 2560) {
-        cards = 6;
         main = 140;
         side = 60;
       } else if (width < 3440) {
-        // Ultrawide 1440p (3440x1440)
-        cards = 8;
         main = 155;
         side = 66;
       } else if (width < 3840) {
-        // Between ultrawide and 4K
-        cards = 9;
         main = 160;
         side = 68;
       } else if (width < 5120) {
-        // 4K (3840x2160)
-        cards = 10;
         main = 165;
         side = 70;
       } else if (width < 6016) {
-        // Super ultrawide (5120x1440)
-        cards = 12;
         main = 170;
         side = 74;
       } else {
-        // 6K+ displays
-        cards = 14;
         main = 175;
         side = 76;
       }
 
-      return { cards, main, side };
+      return { main, side };
     };
 
-    const layout = calculateLayout();
-    setCardsPerPage(layout.cards);
-    setCircleSize({ main: layout.main, side: layout.side });
-
-    const handleResize = () => {
+    const apply = () => {
       const layout = calculateLayout();
-      setCardsPerPage(layout.cards);
-      setCircleSize({ main: layout.main, side: layout.side });
-      // Reset carousel index if it's out of bounds
-      setCarouselIndex(0);
+      setBaseSize({ main: layout.main, side: layout.side });
     };
 
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    apply();
+    window.addEventListener("resize", apply);
+    return () => window.removeEventListener("resize", apply);
   }, []);
+
+  // The number of cards per page follows the width of the panel itself
+  // (sidebar and the content column limit it, not just the window).
+  useEffect(() => {
+    if (!panelNode) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setPanelWidth(entry.contentRect.width);
+      setCarouselIndex(0);
+    });
+    observer.observe(panelNode);
+    return () => observer.disconnect();
+  }, [panelNode]);
+
+  // Panel padding (48) and, when paging is needed, the two chevron buttons (~104)
+  const panelInner = panelWidth > 0 ? panelWidth - 48 : 0;
+  const WANTED_CARDS = 6;
+  const COMPACT = { main: 125, side: 54, gap: 20 };
+
+  // Picks circle size, gap and cards per page for the measured panel width. Up to
+  // WANTED_CARDS cards stay on one page by switching to compact cards when needed.
+  const layoutFor = (total) => {
+    const roomy = {
+      main: baseSize.main,
+      side: baseSize.side,
+      gap: window.innerWidth >= 1280 ? 36 : window.innerWidth >= 1024 ? 28 : 20,
+    };
+    const fits = (size, available) => {
+      const cardWidth = size.main + size.side * 2 + 58;
+      return Math.max(
+        1,
+        Math.floor((available + size.gap) / (cardWidth + size.gap)),
+      );
+    };
+    const pageSize = (size) => {
+      const all = fits(size, panelInner);
+      return total <= all ? all : fits(size, panelInner - 104);
+    };
+
+    if (panelInner <= 0) return { ...roomy, cards: Math.max(1, total) };
+
+    const wanted = Math.min(total, WANTED_CARDS);
+    const compact = {
+      main: Math.min(roomy.main, COMPACT.main),
+      side: Math.min(roomy.side, COMPACT.side),
+      gap: Math.min(roomy.gap, COMPACT.gap),
+    };
+    // Shrink step by step from the roomy size down to the compact size until the wanted cards fit
+    let size = compact;
+    for (let step = 0; step <= 10; step++) {
+      const k = step / 10;
+      const candidate = {
+        main: Math.round(roomy.main + (compact.main - roomy.main) * k),
+        side: Math.round(roomy.side + (compact.side - roomy.side) * k),
+        gap: Math.round(roomy.gap + (compact.gap - roomy.gap) * k),
+      };
+      if (pageSize(candidate) >= wanted) {
+        size = candidate;
+        break;
+      }
+    }
+    return { ...size, cards: pageSize(size) };
+  };
 
   if (
     !trafficData ||
@@ -302,7 +339,9 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
     return nameA.localeCompare(nameB);
   });
 
-  const itemsPerPage = cardsPerPage;
+  const layout = layoutFor(allServices.length);
+  const circleSize = layout;
+  const itemsPerPage = layout.cards;
   const hasMoreCards = allServices.length > itemsPerPage;
   const maxIndex = Math.ceil(allServices.length / itemsPerPage) - 1;
 
@@ -319,7 +358,10 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
   };
 
   return topServices.length > 0 ? (
-    <div className="adm-panel w-full bg-theme-card border border-theme rounded-xl overflow-hidden">
+    <div
+      ref={setPanelNode}
+      className="adm-panel w-full bg-theme-card border border-theme rounded-xl overflow-hidden"
+    >
       <div className="flex items-center justify-between mx-4 mt-3.5 pb-2.5 border-b border-theme">
         <div className="flex items-center gap-2.5">
           <TrendingUp className="w-[18px] h-[18px] text-theme-primary" />
@@ -368,7 +410,10 @@ const DashboardTrafficCards = ({ trafficData, onRefresh, refreshing }) => {
         )}
 
         {/* Cards Container */}
-        <div className="flex justify-center gap-4 sm:gap-5 lg:gap-7 xl:gap-9 flex-1 overflow-hidden">
+        <div
+          className="flex justify-center flex-1 overflow-hidden"
+          style={{ gap: layout.gap }}
+        >
           {topServices.map((service, index) => {
             const serviceBandwidth =
               (service.bandwidth_up || 0) + (service.bandwidth_down || 0);

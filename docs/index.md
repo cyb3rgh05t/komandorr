@@ -11,7 +11,7 @@
 
 Komandorr is a powerful, feature-rich service monitoring dashboard designed to keep track of your applications, websites, APIs, panels, and infrastructure. With SQLite-backed data persistence, built-in Plex integration with invite management, traffic monitoring, and 11 beautiful themes, Komandorr makes monitoring your services simple, elegant, and scalable.
 
-**Version 4.0.0** brings the StreamNet admin panel design, VOD Sync via the Nimbus VOD panel, a reworked Daily Stats Telegram report and sidebar badges on subtabs.
+**Version 4.1.0** brings drag and drop for every dashboard block, a new customize dialog, a more detailed Daily Stats report and a unified Telegram message layout.
 
 ## Key Features
 

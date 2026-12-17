@@ -5,26 +5,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
   RefreshCw,
-  AlertCircle,
-  CheckCircle,
-  Loader2,
   Search,
   Settings,
-  Eye,
-  EyeOff,
-  Activity,
-  Clock,
-  TrendingUp,
-  Server,
-  Zap,
-  Video,
-  Network,
-  ArrowUp,
-  ArrowDown,
-  Upload,
-  Download,
-  Shield,
-  Globe,
   LayoutDashboard,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
@@ -34,11 +16,13 @@ import { uploaderApi } from "@/services/uploaderApi";
 import { arrActivityApi } from "@/services/arrActivityApi";
 import DashboardTrafficCards from "@/components/DashboardTrafficCards";
 import DashboardVpnMap from "@/components/DashboardVpnMap";
-import DashboardPageCharts, {
-  VpnCard,
+import { VpnCard, DASHBOARD_PAGE_CARDS } from "@/components/DashboardPageCharts";
+import {
   DashboardLayoutProvider,
-  DashboardLayoutToolbar,
-} from "@/components/DashboardPageCharts";
+  DashboardGrid,
+  DashboardResetButton,
+  DashboardCustomizeDialog,
+} from "@/components/DashboardLayout";
 import { useTrafficWebSocket } from "@/utils/useTrafficWebSocket";
 import ServiceModal from "@/components/ServiceModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -194,35 +178,12 @@ export default function Dashboard() {
     serviceName: null,
   });
 
-  const [dashboardVisibility, setDashboardVisibility] = useState(() => {
-    // Load from localStorage or use defaults
-    const saved = localStorage.getItem("dashboardVisibility");
-    const parsed = saved ? JSON.parse(saved) : {};
-    return {
-      stats: true,
-      trafficChart: true,
-      vpnMap: true,
-      pageCharts: true,
-      ...parsed,
-      // Drop deprecated keys so old localStorage doesn't keep them around.
-      services: undefined,
-      vpnList: undefined,
-    };
-  });
   const [version, setVersion] = useState({
     local: null,
     remote: null,
     is_update_available: false,
     loading: true,
   });
-
-  // Save visibility settings to localStorage whenever they change
-  useEffect(() => {
-    localStorage.setItem(
-      "dashboardVisibility",
-      JSON.stringify(dashboardVisibility),
-    );
-  }, [dashboardVisibility]);
 
   useEffect(() => {
     fetchVersion();
@@ -509,7 +470,7 @@ export default function Dashboard() {
               >
                 <Plus size={18} className="text-theme-primary" />
               </button>
-              <DashboardLayoutToolbar />
+              <DashboardResetButton />
               <div className="relative w-full sm:w-64">
                 <Search
                   className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-text-muted"
@@ -530,214 +491,35 @@ export default function Dashboard() {
           }
         />
 
-        {/* Customize Modal */}
-        {showCustomizeMenu && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-theme-card border border-theme rounded-xl shadow-2xl max-w-md w-full">
-              {/* Header */}
-              <div className="flex items-center justify-between p-6 border-b border-theme">
-                <h3 className="text-xl font-bold text-theme-text flex items-center gap-2">
-                  <Settings size={20} className="text-theme-primary" />
-                  {t("dashboard.dashboardVisibility")}
-                </h3>
-                <button
-                  onClick={() => setShowCustomizeMenu(false)}
-                  className="text-theme-text-muted hover:text-theme-text transition-colors p-1 hover:bg-theme-hover rounded"
-                >
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              </div>
+        <DashboardCustomizeDialog
+          open={showCustomizeMenu}
+          onClose={() => setShowCustomizeMenu(false)}
+        />
 
-              {/* Body */}
-              <div className="p-6 space-y-4">
-                {/* Stats Card Toggle */}
-                <div className="flex items-center justify-between p-4 bg-theme-hover border border-theme rounded-lg">
-                  <div className="flex items-center gap-3">
-                    {dashboardVisibility.stats ? (
-                      <Eye size={18} className="text-green-500" />
-                    ) : (
-                      <EyeOff size={18} className="text-gray-500" />
-                    )}
-                    <span className="text-sm font-medium text-theme-text">
-                      {t("dashboard.showStatsCard")}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() =>
-                      setDashboardVisibility({
-                        ...dashboardVisibility,
-                        stats: !dashboardVisibility.stats,
-                      })
-                    }
-                    className={`relative w-12 h-6 rounded-full transition-colors ${
-                      dashboardVisibility.stats
-                        ? "bg-theme-primary"
-                        : "bg-gray-600"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
-                        dashboardVisibility.stats ? "translate-x-6" : ""
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                {/* Traffic Chart Toggle */}
-                <div className="flex items-center justify-between p-4 bg-theme-hover border border-theme rounded-lg">
-                  <div className="flex items-center gap-3">
-                    {dashboardVisibility.trafficChart ? (
-                      <Eye size={18} className="text-green-500" />
-                    ) : (
-                      <EyeOff size={18} className="text-gray-500" />
-                    )}
-                    <span className="text-sm font-medium text-theme-text">
-                      {t("dashboard.showTrafficChart")}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() =>
-                      setDashboardVisibility({
-                        ...dashboardVisibility,
-                        trafficChart: !dashboardVisibility.trafficChart,
-                      })
-                    }
-                    className={`relative w-12 h-6 rounded-full transition-colors ${
-                      dashboardVisibility.trafficChart
-                        ? "bg-theme-primary"
-                        : "bg-gray-600"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
-                        dashboardVisibility.trafficChart ? "translate-x-6" : ""
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                {/* Page Charts Toggle */}
-                <div className="flex items-center justify-between p-4 bg-theme-hover border border-theme rounded-lg">
-                  <div className="flex items-center gap-3">
-                    {dashboardVisibility.pageCharts ? (
-                      <Eye size={18} className="text-green-500" />
-                    ) : (
-                      <EyeOff size={18} className="text-gray-500" />
-                    )}
-                    <span className="text-sm font-medium text-theme-text">
-                      {t("dashboard.showPageCharts", "Page Charts")}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() =>
-                      setDashboardVisibility({
-                        ...dashboardVisibility,
-                        pageCharts: !dashboardVisibility.pageCharts,
-                      })
-                    }
-                    className={`relative w-12 h-6 rounded-full transition-colors ${
-                      dashboardVisibility.pageCharts
-                        ? "bg-theme-primary"
-                        : "bg-gray-600"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
-                        dashboardVisibility.pageCharts ? "translate-x-6" : ""
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                {/* VPN Map Toggle */}
-                <div className="flex items-center justify-between p-4 bg-theme-hover border border-theme rounded-lg">
-                  <div className="flex items-center gap-3">
-                    {dashboardVisibility.vpnMap ? (
-                      <Eye size={18} className="text-green-500" />
-                    ) : (
-                      <EyeOff size={18} className="text-gray-500" />
-                    )}
-                    <span className="text-sm font-medium text-theme-text">
-                      {t("dashboard.showVpnMap", "VPN Connection Map")}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() =>
-                      setDashboardVisibility({
-                        ...dashboardVisibility,
-                        vpnMap: !dashboardVisibility.vpnMap,
-                      })
-                    }
-                    className={`relative w-12 h-6 rounded-full transition-colors ${
-                      dashboardVisibility.vpnMap
-                        ? "bg-theme-primary"
-                        : "bg-gray-600"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
-                        dashboardVisibility.vpnMap ? "translate-x-6" : ""
-                      }`}
-                    />
-                  </button>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="flex items-center justify-end gap-3 p-6 border-t border-theme">
-                <button
-                  onClick={() => setShowCustomizeMenu(false)}
-                  className="px-4 py-2 bg-theme-hover hover:bg-theme-primary/10 border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all"
-                >
-                  {t("dashboard.close")}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Stats Cards removed - replaced by per-page chart cards below */}
-
-        {/* Traffic Chart */}
-        {dashboardVisibility.trafficChart && trafficData && (
-          <DashboardTrafficCards
-            trafficData={trafficData}
-            onRefresh={handleRefreshTraffic}
-            refreshing={trafficFetching}
-          />
-        )}
-
-        {/* VPN World Map + Stats */}
-        {vpnConnectionStatus?.connected && dashboardVisibility.vpnMap && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:items-stretch lg:h-[460px] 2xl:h-[500px]">
-            <div className="lg:col-span-2 h-full min-h-0">
+        <DashboardGrid
+          blocks={{
+            traffic: trafficData ? (
+              <DashboardTrafficCards
+                trafficData={trafficData}
+                onRefresh={handleRefreshTraffic}
+                refreshing={trafficFetching}
+              />
+            ) : null,
+            vpnMap: vpnConnectionStatus?.connected ? (
               <DashboardVpnMap
                 containers={vpnContainers}
                 vpnInfoMap={vpnInfoMap}
               />
-            </div>
-            <div className="lg:col-span-1 h-full min-h-0">
-              <VpnCard />
-            </div>
-          </div>
-        )}
-
-        {/* Per-page chart cards */}
-        {dashboardVisibility.pageCharts && <DashboardPageCharts />}
-
-        {/* Legacy services/VPN list view removed in favour of DashboardPageCharts */}
+            ) : null,
+            vpn: vpnConnectionStatus?.connected ? <VpnCard /> : null,
+            ...Object.fromEntries(
+              Object.entries(DASHBOARD_PAGE_CARDS).map(([id, Card]) => [
+                id,
+                <Card key={id} />,
+              ]),
+            ),
+          }}
+        />
 
         {/* Modal */}
         {showModal && (

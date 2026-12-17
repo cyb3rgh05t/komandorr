@@ -97,6 +97,9 @@
     "groupUngrouped": "Ungrouped",
     "all": "ALL",
     "cards": {
+      "traffic": "Traffic Overview",
+      "vpnMap": "VPN Connection Map",
+      "vpn": "VPN Proxy",
       "servers": "Servers",
       "plex": "Plex",
       "vodSync": "VoD Sync",
@@ -109,13 +112,18 @@
       "vodPortal": "VoD Portal"
     },
     "layout": {
-      "edit": "Edit layout",
-      "done": "Done",
-      "reset": "Reset",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "hide": "Hide card",
-      "show": "Show card"
+      "title": "Customize dashboard",
+      "hint": "Drag to change the order, use the eye to show or hide a block.",
+      "drag": "Drag to move",
+      "reset": "Reset layout",
+      "resetShort": "Reset",
+      "resetHint": "Reset layout: show all blocks again in the default order",
+      "resetDone": "Layout reset.",
+      "hide": "Hide block",
+      "show": "Show block",
+      "notConfigured": "Not configured",
+      "notConfiguredHint": "Nothing to show yet: this module is not configured.",
+      "visibleCount": "{{count}} of {{total}} shown"
     },
     "charts": {
       "plex": "Plex Activity",

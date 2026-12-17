@@ -1,12 +1,4 @@
-import {
-  useMemo,
-  useState,
-  useEffect,
-  useRef,
-  createContext,
-  useContext,
-  useCallback,
-} from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -25,16 +17,8 @@ import {
   ArrowDown,
   RefreshCcw,
   ChevronRight,
-  ChevronUp,
-  ChevronDown,
-  GripVertical,
-  Pencil,
-  Check,
-  RotateCcw,
   Crown,
   Tv2,
-  Eye,
-  EyeOff,
 } from "lucide-react";
 import { api } from "@/services/api";
 import { uploaderApi } from "@/services/uploaderApi";
@@ -1052,188 +1036,169 @@ export function VpnCard({
   ).length;
   const offlineInstances = Math.max(0, instances.length - onlineInstances);
 
+  const footer = `${instances.length || 1} ${t(
+    "dashboard.charts.instances",
+    "instance(s)",
+  )}${
+    instances.length > 0
+      ? ` \u2022 ${onlineInstances} ${t("dashboard.charts.online", "online")}${
+          offlineInstances > 0
+            ? ` \u2022 ${offlineInstances} ${t("dashboard.charts.offline", "offline")}`
+            : ""
+        }`
+      : ""
+  }`;
+
   return (
-    <div
-      className="group bg-theme-card border border-theme rounded-xl p-4 flex flex-col gap-3 cursor-pointer hover:border-theme-primary/60 hover:shadow-md transition-all h-full min-h-0"
+    <ChartCard
+      icon={Shield}
+      title={t("dashboard.charts.vpn", "VPN Proxy")}
       onClick={() => navigate("/vpn-proxy")}
+      footer={footer}
+      tabs={
+        <InstanceToggle
+          instances={instances}
+          value={selectedId}
+          onChange={setSelectedId}
+          allLabel={t("dashboard.charts.all", "All")}
+        />
+      }
     >
-      <div className="flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <Shield className="w-5 h-5 text-theme-primary shrink-0" />
-          <h3 className="text-sm font-semibold text-theme-text truncate">
-            {t("dashboard.charts.vpn", "VPN Proxy")}
-          </h3>
-        </div>
-        <ChevronRight className="w-4 h-4 text-theme-text-muted group-hover:text-theme-primary transition-colors shrink-0" />
-      </div>
-
-      <InstanceToggle
-        instances={instances}
-        value={selectedId}
-        onChange={setSelectedId}
-        allLabel={t("dashboard.charts.all", "All")}
-      />
-
-      <div className="flex items-center justify-around w-full px-2 sm:px-4 shrink-0">
-        <div className="flex flex-col items-center gap-2">
+      <div className="flex items-center justify-around w-full px-2 sm:px-4 flex-wrap gap-4 sm:gap-6 xl:gap-8">
+        <div className="flex flex-col items-center gap-1">
           <MiniRing
             percent={total > 0 ? (running / total) * 100 : 0}
             color="#22c55e"
-            size={80}
+            size={76}
             thickness={10}
             centerLabel={running}
           />
-          <span className="text-[10px] uppercase tracking-wide text-theme-text-muted">
+          <span className="text-[9px] uppercase tracking-wide text-theme-text-muted">
             {t("dashboard.charts.running", "Running")}
           </span>
         </div>
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-1">
           <MiniRing
             percent={total > 0 ? (connected / total) * 100 : 0}
             color="#22d3ee"
-            size={80}
+            size={76}
             thickness={10}
             centerLabel={connected}
           />
-          <span className="text-[10px] uppercase tracking-wide text-theme-text-muted">
+          <span className="text-[9px] uppercase tracking-wide text-theme-text-muted">
             {t("dashboard.charts.connected", "Connected")}
           </span>
         </div>
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-1">
           <MiniRing
             percent={total > 0 ? (stopped / total) * 100 : 0}
             color="#ef4444"
-            size={80}
+            size={76}
             thickness={10}
             centerLabel={stopped}
           />
-          <span className="text-[10px] uppercase tracking-wide text-theme-text-muted">
+          <span className="text-[9px] uppercase tracking-wide text-theme-text-muted">
             {t("dashboard.charts.stopped", "Stopped")}
           </span>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 shrink-0">
-        <StatTile
-          label={t("dashboard.charts.total", "Total")}
-          value={total}
-          color="var(--theme-primary)"
-          subLabelText={
-            showPerInstanceMiniLabels ? buildPerInstanceMiniLabel("total") : ""
-          }
-        />
-        <StatTile
-          label={t("dashboard.charts.running", "Running")}
-          value={running}
-          color="#22c55e"
-          subLabelText={
-            showPerInstanceMiniLabels
+      <StatGrid
+        tiles={[
+          {
+            label: t("dashboard.charts.total", "Total"),
+            value: total,
+            color: "var(--theme-primary)",
+            subLabelText: showPerInstanceMiniLabels
+              ? buildPerInstanceMiniLabel("total")
+              : "",
+          },
+          {
+            label: t("dashboard.charts.running", "Running"),
+            value: running,
+            color: "#22c55e",
+            subLabelText: showPerInstanceMiniLabels
               ? buildPerInstanceMiniLabel("running")
-              : ""
-          }
-        />
-        <StatTile
-          label={t("dashboard.charts.connected", "Connected")}
-          value={connected}
-          color="#22d3ee"
-          subLabelText={
-            showPerInstanceMiniLabels
+              : "",
+          },
+          {
+            label: t("dashboard.charts.connected", "Connected"),
+            value: connected,
+            color: "#22d3ee",
+            subLabelText: showPerInstanceMiniLabels
               ? buildPerInstanceMiniLabel("connected")
-              : ""
-          }
-        />
-        <StatTile
-          label={t("dashboard.charts.stopped", "Stopped")}
-          value={stopped}
-          color="#ef4444"
-          subLabelText={
-            showPerInstanceMiniLabels
+              : "",
+          },
+          {
+            label: t("dashboard.charts.stopped", "Stopped"),
+            value: stopped,
+            color: "#ef4444",
+            subLabelText: showPerInstanceMiniLabels
               ? buildPerInstanceMiniLabel("stopped")
-              : ""
-          }
-        />
-        <StatTile
-          label={t("dashboard.charts.providers", "Providers")}
-          value={providers}
-          color="#a78bfa"
-          subLabelText={
-            showPerInstanceMiniLabels
+              : "",
+          },
+          {
+            label: t("dashboard.charts.providers", "Providers"),
+            value: providers,
+            color: "#a78bfa",
+            subLabelText: showPerInstanceMiniLabels
               ? buildPerInstanceMiniLabel("providers")
-              : ""
-          }
-        />
-        <StatTile
-          label={t("dashboard.charts.clients", "Clients")}
-          value={clients}
-          color="#f59e0b"
-          subLabelText={
-            showPerInstanceMiniLabels
+              : "",
+          },
+          {
+            label: t("dashboard.charts.clients", "Clients"),
+            value: clients,
+            color: "#f59e0b",
+            subLabelText: showPerInstanceMiniLabels
               ? buildPerInstanceMiniLabel("clients")
-              : ""
-          }
-          tooltip={
-            clientGroups.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
-                <div
-                  className={`grid gap-x-4 gap-y-1.5 ${
-                    clientGroups.length > 6 ? "grid-cols-2" : "grid-cols-1"
-                  }`}
-                >
-                  {clientGroups.slice(0, 16).map((g) => (
-                    <div
-                      key={`vpn-tt-${g.parentId}`}
-                      className="flex items-center gap-2 min-w-0"
-                    >
-                      <span className="text-[11px] font-semibold text-theme-text truncate shrink-0 max-w-[110px]">
-                        {g.parentName}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1 min-w-0">
-                        {g.names.slice(0, 3).map((n) => (
-                          <span
-                            key={`tt-${g.parentId}-${n}`}
-                            className="adm-num text-[10px] px-1.5 py-0.5 rounded-md border border-theme bg-theme-hover text-theme-text truncate max-w-[130px]"
-                            title={n}
-                          >
-                            {n}
-                          </span>
-                        ))}
-                        {g.names.length > 3 && (
-                          <span className="text-[10px] text-theme-text-muted">
-                            +{g.names.length - 3}
-                          </span>
-                        )}
+              : "",
+            tooltip:
+              clientGroups.length > 0 ? (
+                <div className="flex flex-col gap-1.5">
+                  <div
+                    className={`grid gap-x-4 gap-y-1.5 ${
+                      clientGroups.length > 6 ? "grid-cols-2" : "grid-cols-1"
+                    }`}
+                  >
+                    {clientGroups.slice(0, 16).map((g) => (
+                      <div
+                        key={`vpn-tt-${g.parentId}`}
+                        className="flex items-center gap-2 min-w-0"
+                      >
+                        <span className="text-[11px] font-semibold text-theme-text truncate shrink-0 max-w-[110px]">
+                          {g.parentName}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1 min-w-0">
+                          {g.names.slice(0, 3).map((n) => (
+                            <span
+                              key={`tt-${g.parentId}-${n}`}
+                              className="adm-num text-[10px] px-1.5 py-0.5 rounded-md border border-theme bg-theme-hover text-theme-text truncate max-w-[130px]"
+                              title={n}
+                            >
+                              {n}
+                            </span>
+                          ))}
+                          {g.names.length > 3 && (
+                            <span className="text-[10px] text-theme-text-muted">
+                              +{g.names.length - 3}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                  {clientGroups.length > 16 && (
+                    <p className="text-[10px] text-theme-text-muted text-center pt-1">
+                      +{clientGroups.length - 16}{" "}
+                      {t("dashboard.charts.more", "more")}
+                    </p>
+                  )}
                 </div>
-                {clientGroups.length > 16 && (
-                  <p className="text-[10px] text-theme-text-muted text-center pt-1">
-                    +{clientGroups.length - 16}{" "}
-                    {t("dashboard.charts.more", "more")}
-                  </p>
-                )}
-              </div>
-            ) : null
-          }
-        />
-      </div>
-
-      <div className="text-[11px] text-theme-text-muted text-center border-t border-theme pt-2 mt-auto shrink-0">
-        {instances.length || 1} {t("dashboard.charts.instances", "instance(s)")}
-        {instances.length > 0 && (
-          <>
-            {" \u2022 "}
-            {onlineInstances} {t("dashboard.charts.online", "online")}
-            {offlineInstances > 0 && (
-              <>
-                {" \u2022 "}
-                {offlineInstances} {t("dashboard.charts.offline", "offline")}
-              </>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+              ) : null,
+          },
+        ]}
+      />
+    </ChartCard>
   );
 }
 
@@ -3571,402 +3536,19 @@ function ServersCard() {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Dashboard layout context (edit mode + card order, shared with toolbar)    */
+/*  Card registry (placed and ordered by DashboardLayout.jsx)                 */
 /* -------------------------------------------------------------------------- */
 
-const DEFAULT_DASHBOARD_CARD_ORDER = [
-  "servers",
-  "plex",
-  "vodSync",
-  "nfs",
-  "storage",
-  "downloads",
-  "uploads",
-  "posterizarr",
-  "autoscan",
-  "vodPortal",
-];
+export const DASHBOARD_PAGE_CARDS = {
+  servers: ServersCard,
+  plex: PlexCard,
+  vodSync: VodSyncCard,
+  nfs: NfsCard,
+  storage: StorageCard,
+  downloads: DownloadsCard,
+  uploads: UploadsCard,
+  posterizarr: PosterizarrCard,
+  autoscan: AutoscanCard,
+  vodPortal: VodPortalCard,
+};
 
-const DashboardLayoutContext = createContext(null);
-
-export function DashboardLayoutProvider({ children }) {
-  const [order, setOrder] = useState(() => {
-    try {
-      const raw = localStorage.getItem("dashboardCardOrder");
-      if (!raw) return DEFAULT_DASHBOARD_CARD_ORDER;
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return DEFAULT_DASHBOARD_CARD_ORDER;
-      const known = parsed.filter((id) =>
-        DEFAULT_DASHBOARD_CARD_ORDER.includes(id),
-      );
-      const missing = DEFAULT_DASHBOARD_CARD_ORDER.filter(
-        (id) => !known.includes(id),
-      );
-      return [...known, ...missing];
-    } catch {
-      return DEFAULT_DASHBOARD_CARD_ORDER;
-    }
-  });
-  const [editMode, setEditMode] = useState(false);
-  const [hidden, setHidden] = useState(() => {
-    try {
-      const raw = localStorage.getItem("dashboardCardHidden");
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("dashboardCardOrder", JSON.stringify(order));
-    } catch {
-      /* ignore */
-    }
-  }, [order]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("dashboardCardHidden", JSON.stringify(hidden));
-    } catch {
-      /* ignore */
-    }
-  }, [hidden]);
-
-  const resetOrder = useCallback(() => {
-    setOrder(DEFAULT_DASHBOARD_CARD_ORDER);
-    setHidden([]);
-  }, []);
-
-  // Cards that currently render nothing (e.g. their instance was removed).
-  const [emptyIds, setEmptyIds] = useState([]);
-
-  const toggleHidden = useCallback((id) => {
-    setHidden((prev) =>
-      prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id],
-    );
-  }, []);
-
-  const value = useMemo(
-    () => ({
-      order,
-      setOrder,
-      editMode,
-      setEditMode,
-      resetOrder,
-      hidden,
-      toggleHidden,
-      emptyIds,
-      setEmptyIds,
-    }),
-    [order, editMode, resetOrder, hidden, toggleHidden, emptyIds],
-  );
-
-  return (
-    <DashboardLayoutContext.Provider value={value}>
-      {children}
-    </DashboardLayoutContext.Provider>
-  );
-}
-
-export function useDashboardLayout() {
-  const ctx = useContext(DashboardLayoutContext);
-  if (!ctx) {
-    throw new Error(
-      "useDashboardLayout must be used inside <DashboardLayoutProvider>",
-    );
-  }
-  return ctx;
-}
-
-export function DashboardLayoutToolbar() {
-  const { t } = useTranslation();
-  const { editMode, setEditMode, resetOrder, hidden, emptyIds } =
-    useDashboardLayout();
-  const hiddenCount = hidden.filter((id) => !emptyIds.includes(id)).length;
-  return (
-    <>
-      {editMode && (
-        <button
-          type="button"
-          onClick={resetOrder}
-          className="flex items-center justify-center p-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg transition-all"
-          title={t("dashboard.layout.reset", "Reset order")}
-          aria-label={t("dashboard.layout.reset", "Reset order")}
-        >
-          <RotateCcw size={18} className="text-theme-primary" />
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={() => setEditMode((v) => !v)}
-        className={`relative flex items-center justify-center p-2 border rounded-lg transition-all ${
-          editMode
-            ? "bg-theme-primary/15 border-theme-primary/40 text-theme-primary"
-            : "bg-theme-card hover:bg-theme-hover border-theme hover:border-theme-primary"
-        }`}
-        title={
-          editMode
-            ? t("dashboard.layout.done", "Done")
-            : t("dashboard.layout.edit", "Edit layout")
-        }
-        aria-label={
-          editMode
-            ? t("dashboard.layout.done", "Done")
-            : t("dashboard.layout.edit", "Edit layout")
-        }
-      >
-        {editMode ? (
-          <Check size={18} className="text-theme-primary" />
-        ) : (
-          <>
-            <Pencil size={18} className="text-theme-primary" />
-            {hiddenCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-theme-primary text-[10px] font-bold text-white leading-none">
-                {hiddenCount}
-              </span>
-            )}
-          </>
-        )}
-      </button>
-    </>
-  );
-}
-
-export default function DashboardPageCharts() {
-  const { t } = useTranslation();
-
-  // Registry of all available cards. Order in this array = default order.
-  const CARDS = useMemo(
-    () => [
-      {
-        id: "servers",
-        label: t("dashboard.cards.servers", "Servers"),
-        Component: ServersCard,
-      },
-      {
-        id: "plex",
-        label: t("dashboard.cards.plex", "Plex"),
-        Component: PlexCard,
-      },
-      {
-        id: "vodSync",
-        label: t("dashboard.cards.vodSync", "VOD Sync"),
-        Component: VodSyncCard,
-      },
-      { id: "nfs", label: t("dashboard.cards.nfs", "NFS"), Component: NfsCard },
-      {
-        id: "storage",
-        label: t("dashboard.cards.storage", "Storage"),
-        Component: StorageCard,
-      },
-      {
-        id: "downloads",
-        label: t("dashboard.cards.downloads", "Downloads"),
-        Component: DownloadsCard,
-      },
-      {
-        id: "uploads",
-        label: t("dashboard.cards.uploads", "Uploads"),
-        Component: UploadsCard,
-      },
-      {
-        id: "posterizarr",
-        label: t("dashboard.cards.posterizarr", "Posterizarr"),
-        Component: PosterizarrCard,
-      },
-      {
-        id: "autoscan",
-        label: t("dashboard.cards.autoscan", "Autoscan"),
-        Component: AutoscanCard,
-      },
-      {
-        id: "vodPortal",
-        label: t("dashboard.cards.vodPortal", "VoD Portal"),
-        Component: VodPortalCard,
-      },
-    ],
-    [t],
-  );
-
-  const defaultOrder = useMemo(() => CARDS.map((c) => c.id), [CARDS]);
-
-  const { editMode, order, setOrder, hidden, toggleHidden, setEmptyIds } =
-    useDashboardLayout();
-  const dragId = useRef(null);
-  const gridRef = useRef(null);
-
-  // Detect cards whose component rendered nothing (instance removed / not
-  // configured) so stale "hidden" entries don't count or linger.
-  useEffect(() => {
-    const grid = gridRef.current;
-    if (!grid) return undefined;
-    const scan = () => {
-      const empty = Array.from(grid.querySelectorAll("[data-card-id]"))
-        .filter((slot) => {
-          const content = slot.querySelector(":scope > .dashboard-card-content");
-          return content && content.childNodes.length === 0;
-        })
-        .map((slot) => slot.getAttribute("data-card-id"))
-        .sort();
-      setEmptyIds((prev) =>
-        prev.length === empty.length && prev.every((v, i) => v === empty[i])
-          ? prev
-          : empty,
-      );
-    };
-    scan();
-    const observer = new MutationObserver(scan);
-    observer.observe(grid, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [setEmptyIds]);
-
-  // Keep stored order in sync with default order if registry changes
-  useEffect(() => {
-    setOrder((prev) => {
-      const known = prev.filter((id) => defaultOrder.includes(id));
-      const missing = defaultOrder.filter((id) => !known.includes(id));
-      const next = [...known, ...missing];
-      const same =
-        next.length === prev.length && next.every((v, i) => v === prev[i]);
-      return same ? prev : next;
-    });
-  }, [defaultOrder, setOrder]);
-
-  const moveCard = (id, dir) => {
-    setOrder((prev) => {
-      const idx = prev.indexOf(id);
-      if (idx < 0) return prev;
-      const target = idx + dir;
-      if (target < 0 || target >= prev.length) return prev;
-      const next = [...prev];
-      [next[idx], next[target]] = [next[target], next[idx]];
-      return next;
-    });
-  };
-
-  const handleDragStart = (id) => (e) => {
-    dragId.current = id;
-    e.dataTransfer.effectAllowed = "move";
-    try {
-      e.dataTransfer.setData("text/plain", id);
-    } catch {
-      /* ignore */
-    }
-  };
-  const handleDragOver = (e) => {
-    if (!editMode) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-  };
-  const handleDrop = (targetId) => (e) => {
-    if (!editMode) return;
-    e.preventDefault();
-    const sourceId = dragId.current;
-    dragId.current = null;
-    if (!sourceId || sourceId === targetId) return;
-    setOrder((prev) => {
-      const from = prev.indexOf(sourceId);
-      const to = prev.indexOf(targetId);
-      if (from < 0 || to < 0) return prev;
-      const next = [...prev];
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      return next;
-    });
-  };
-
-  const orderedCards = useMemo(
-    () => order.map((id) => CARDS.find((c) => c.id === id)).filter(Boolean),
-    [order, CARDS],
-  );
-
-  const visibleCards = orderedCards;
-
-  return (
-    <div className="flex flex-col gap-2">
-      {/* Card grid */}
-      <div
-        ref={gridRef}
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2 sm:gap-3 xl:gap-4 items-stretch"
-      >
-        {visibleCards.map(({ id, label, Component }, idx) => {
-          const isHidden = hidden.includes(id);
-          return (
-            <div
-              key={id}
-              data-card-id={id}
-              style={!editMode && isHidden ? { display: "none" } : undefined}
-              draggable={editMode}
-              onDragStart={editMode ? handleDragStart(id) : undefined}
-              onDragOver={handleDragOver}
-              onDrop={editMode ? handleDrop(id) : undefined}
-              className={`dashboard-card-slot relative h-full flex flex-col ${
-                editMode
-                  ? "ring-2 ring-theme-primary/40 ring-offset-2 ring-offset-theme-bg rounded-2xl transition-all hover:ring-theme-primary/80 cursor-move"
-                  : ""
-              }`}
-            >
-              {editMode && (
-                <div className="absolute inset-x-0 -top-2 z-20 flex items-center justify-between gap-1 px-2 pointer-events-none">
-                  <div className="pointer-events-auto inline-flex items-center gap-1 px-2 py-1 bg-theme-card border border-theme-primary/40 rounded-md shadow-md">
-                    <GripVertical className="w-3.5 h-3.5 text-theme-primary" />
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-theme-text">
-                      {label}
-                    </span>
-                  </div>
-                  <div className="pointer-events-auto inline-flex items-center gap-1 bg-theme-card border border-theme-border rounded-md shadow-md overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={() => moveCard(id, -1)}
-                      disabled={idx === 0}
-                      className="p-1 text-theme-text-muted hover:text-theme-primary hover:bg-theme-hover disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                      title={t("dashboard.layout.moveUp", "Move up")}
-                    >
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => moveCard(id, 1)}
-                      disabled={idx === visibleCards.length - 1}
-                      className="p-1 text-theme-text-muted hover:text-theme-primary hover:bg-theme-hover disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                      title={t("dashboard.layout.moveDown", "Move down")}
-                    >
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleHidden(id)}
-                      className="p-1 text-theme-text-muted hover:text-theme-primary hover:bg-theme-hover transition-colors border-l border-theme"
-                      title={
-                        isHidden
-                          ? t("dashboard.layout.show", "Show card")
-                          : t("dashboard.layout.hide", "Hide card")
-                      }
-                    >
-                      {isHidden ? (
-                        <Eye className="w-3.5 h-3.5" />
-                      ) : (
-                        <EyeOff className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              )}
-              <div
-                className={`dashboard-card-content flex-1 h-full ${
-                  editMode
-                    ? `pointer-events-none ${isHidden ? "opacity-40" : "opacity-90"}`
-                    : ""
-                }`}
-              >
-                <Component />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}

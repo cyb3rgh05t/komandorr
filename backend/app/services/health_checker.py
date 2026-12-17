@@ -66,10 +66,10 @@ class HealthChecker:
     def stop(self):
         self._running = False
 
-    def _mark_nfs_error(self, inst_name: str) -> None:
+    def _mark_nfs_error(self, inst_name: str, reason: str = "") -> None:
         """Flag an NFS instance as failing and count the incident once per outage."""
         if not self._nfs_error_state.get(inst_name):
-            daily_stats.record_event("nfs_errors")
+            daily_stats.record_error("nfs_errors", inst_name, reason)
         self._nfs_error_state[inst_name] = True
 
     async def start(self, interval: int = 60):
@@ -220,7 +220,7 @@ class HealthChecker:
 
             self._vpn_issue_state[container_id_str] = issue_type
             if previous_issue != issue_type:
-                daily_stats.record_event("vpn_errors")
+                daily_stats.record_error("vpn_errors", container_name, reason)
             # stopped/exited should notify only once until recovery
             if issue_type == "stopped":
                 if previous_issue != "stopped":
@@ -345,7 +345,9 @@ class HealthChecker:
                     ] >= self.FAILURE_THRESHOLD and not self._nfs_error_state.get(
                         inst_name
                     ):
-                        self._mark_nfs_error(inst_name)
+                        self._mark_nfs_error(
+                            inst_name, f"unreachable ({err_text})"
+                        )
                         try:
                             await notification_service.notify_nfs_error(
                                 inst_name,
@@ -391,7 +393,7 @@ class HealthChecker:
                         )
 
                 if issues:
-                    self._mark_nfs_error(inst_name)
+                    self._mark_nfs_error(inst_name, "; ".join(issues[:3]))
                     try:
                         await notification_service.notify_nfs_error(
                             inst_name, "; ".join(issues[:5])
@@ -408,7 +410,7 @@ class HealthChecker:
                             pass
 
             except Exception as e:
-                self._mark_nfs_error(inst_name)
+                self._mark_nfs_error(inst_name, str(e))
                 logger.debug(f"Health checker: NFS '{inst_name}' check failed: {e}")
                 try:
                     await notification_service.notify_nfs_error(inst_name, str(e))
@@ -903,73 +905,98 @@ class HealthChecker:
         from app.services import vod_panel
 
         counters = daily_stats.get_counters(date_key)
-        fields: list[tuple[str, str, str]] = []
+        sections: list[tuple[str, str, list[tuple]]] = []
+
+        def count(key: str) -> str:
+            value = counters.get(key, 0)
+            return f"{value} ✅" if value == 0 else f"{value} ⚠️"
+
+        def details(key: str) -> list[str]:
+            return daily_stats.summarize_errors(
+                daily_stats.get_error_details(date_key, key)
+            )
 
         if vod_panel.is_configured(*vod_panel.get_vodpanel_config()):
-            fields += [
-                ("📺", "Live TV peak", str(counters.get("live_peak", 0))),
-                ("🎬", "VOD peak", str(daily_stats.collect_vod_peak(date_key))),
-            ]
+            sections.append(
+                (
+                    "📺",
+                    "Streams",
+                    [
+                        ("Live TV peak", str(counters.get("live_peak", 0))),
+                        ("VOD peak", str(daily_stats.collect_vod_peak(date_key))),
+                    ],
+                )
+            )
 
+        errors: list[tuple] = []
         if monitor.get_all_services():
-            fields.append(("🖥", "Service errors", str(counters.get("service_errors", 0))))
+            errors.append(("Services", count("service_errors"), details("service_errors")))
         if getattr(settings, "VPN_PROXY_INSTANCES", None) or getattr(
             settings, "VPN_PROXY_URL", ""
         ):
-            fields.append(("🔒", "VPN errors", str(counters.get("vpn_errors", 0))))
+            errors.append(("VPN", count("vpn_errors"), details("vpn_errors")))
         if getattr(settings, "NFS_MOUNT_INSTANCES", None):
-            fields.append(("📁", "NFS errors", str(counters.get("nfs_errors", 0))))
+            errors.append(("NFS", count("nfs_errors"), details("nfs_errors")))
+        sections.append(("🚨", "Errors", errors))
+
         if getattr(settings, "POSTERIZARR_INSTANCES", None):
-            fields.append(
+            sections.append(
                 (
                     "🖼",
                     "Posterizarr",
-                    f"{counters.get('posterizarr_created', 0)} created · "
-                    f"{counters.get('posterizarr_errors', 0)} errors",
+                    [
+                        ("Created", str(counters.get("posterizarr_created", 0))),
+                        (
+                            "Errors",
+                            count("posterizarr_errors"),
+                            details("posterizarr_errors"),
+                        ),
+                    ],
                 )
             )
 
         traffic = self._traffic_since_last_report(daily_stats.collect_traffic_totals())
         if traffic:
             up, down = traffic
-            fields.append(
+            sections.append(
                 (
                     "📡",
                     "Traffic",
-                    f"↑ {daily_stats.format_size_gb(up)} · ↓ {daily_stats.format_size_gb(down)}",
+                    [
+                        ("Upload", f"↑ {daily_stats.format_size_gb(up)}"),
+                        ("Download", f"↓ {daily_stats.format_size_gb(down)}"),
+                    ],
                 )
             )
 
-        unionfs = daily_stats.collect_unionfs()
-        if unionfs:
-            free, total = unionfs
+        unionfs = []
+        for name, free, total in daily_stats.collect_unionfs():
             used_percent = (total - free) / total * 100
-            fields.append(
+            unionfs.append(
                 (
-                    "💿",
-                    "UnionFS",
+                    name,
                     f"{daily_stats.format_size_gb(free)} free of "
                     f"{daily_stats.format_size_gb(total)} ({used_percent:.1f}% used)",
                 )
             )
+        sections.append(("💿", "UnionFS", unionfs))
 
+        activity: list[tuple[str, str]] = []
         uploaded = await daily_stats.collect_uploader_completed()
         if uploaded is not None:
-            fields.append(("📤", "Uploads", str(uploaded)))
-
+            activity.append(("Uploads", str(uploaded)))
         if getattr(settings, "AUTOSCAN_INSTANCES", None):
-            fields.append(("🔗", "Autoscans", str(counters.get("autoscan_processed", 0))))
-
+            activity.append(("Autoscans", str(counters.get("autoscan_processed", 0))))
         downloads = await daily_stats.collect_downloads(now)
         if downloads is not None:
             movies, episodes = downloads
-            fields.append(
-                ("⬇️", "Downloads", f"{movies} movies · {episodes} episodes")
-            )
+            activity.append(("Movies imported", str(movies)))
+            activity.append(("Episodes imported", str(episodes)))
+        sections.append(("⚙️", "Activity", activity))
 
         try:
             await notification_service.notify_daily_stats(
-                now.strftime("%d.%m.%Y"), fields
+                now.strftime("%d.%m.%Y"), sections
             )
         except Exception as e:
             logger.debug(f"Health checker: daily stats notification failed: {e}")

@@ -8,7 +8,7 @@ from typing import Any, Dict, Optional
 
 import httpx
 
-from app.utils.localtime import local_date_str
+from app.utils.localtime import get_tz, local_date_str
 from app.utils.logger import logger
 
 _STATE_FILE = Path(__file__).parent.parent.parent / "data" / "daily_stats.json"
@@ -30,6 +30,7 @@ def _load() -> Dict[str, Any]:
             _state = {}
         _state.setdefault("days", {})
         _state.setdefault("baselines", {})
+        _state.setdefault("details", {})
     return _state
 
 
@@ -37,6 +38,7 @@ def _save() -> None:
     state = _load()
     cutoff = local_date_str(_KEEP_DAYS)
     state["days"] = {d: v for d, v in state["days"].items() if d >= cutoff}
+    state["details"] = {d: v for d, v in state["details"].items() if d >= cutoff}
     try:
         _STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
         _STATE_FILE.write_text(json.dumps(state))
@@ -52,6 +54,50 @@ def record_event(key: str, amount: int = 1) -> None:
         day = _load()["days"].setdefault(local_date_str(), {})
         day[key] = int(day.get(key, 0)) + int(amount)
         _save()
+
+
+def record_error(key: str, name: str, info: str = "") -> None:
+    """Count one incident in *key* and remember what failed, when and why."""
+    with _lock:
+        state = _load()
+        today = local_date_str()
+        day = state["days"].setdefault(today, {})
+        day[key] = int(day.get(key, 0)) + 1
+        entries = state["details"].setdefault(today, {}).setdefault(key, [])
+        entries.append(
+            {
+                "t": datetime.now(timezone.utc).astimezone(get_tz()).strftime("%H:%M"),
+                "name": name,
+                "info": info,
+            }
+        )
+        _save()
+
+
+def get_error_details(date_str: str, key: str) -> list[Dict[str, str]]:
+    with _lock:
+        return list(_load()["details"].get(date_str, {}).get(key, []))
+
+
+def summarize_errors(
+    entries: list[Dict[str, str]], max_names: int = 5, max_times: int = 3
+) -> list[str]:
+    """One line per failing name: what happened, how often and at which times."""
+    grouped: Dict[tuple[str, str], list[str]] = {}
+    for entry in entries:
+        grouped.setdefault((entry["name"], entry.get("info", "")), []).append(
+            entry["t"]
+        )
+    lines = []
+    for (name, info), times in list(grouped.items())[:max_names]:
+        shown = ", ".join(times[:max_times])
+        if len(times) > max_times:
+            shown += ", …"
+        label = f"{name}: {info}" if info else name
+        lines.append(f"{label} ×{len(times)} ({shown})" if len(times) > 1 else f"{label} ({shown})")
+    if len(grouped) > max_names:
+        lines.append(f"+{len(grouped) - max_names} more")
+    return lines
 
 
 def record_max(key: str, value: int) -> None:
@@ -131,27 +177,21 @@ def collect_traffic_totals() -> Dict[str, tuple[float, float]]:
     return totals
 
 
-def collect_unionfs() -> Optional[tuple[float, float]]:
-    """(free GB, total GB) summed over all reported unionfs paths."""
+def collect_unionfs() -> list[tuple[str, float, float]]:
+    """(service name, free GB, total GB) for every reported unionfs mount."""
     from app.services.monitor import monitor
 
-    free = total = 0.0
-    seen: set[tuple[str, str]] = set()
+    mounts = []
     for service in monitor.get_all_services():
         storage = getattr(service, "storage", None)
         if not storage:
             continue
-        hostname = getattr(storage, "hostname", "") or service.id
         for path in getattr(storage, "storage_paths", []) or []:
-            if "unionfs" not in str(path.path).lower() or not path.total:
-                continue
-            key = (hostname, str(path.path))
-            if key in seen:
-                continue
-            seen.add(key)
-            free += float(path.free or 0)
-            total += float(path.total or 0)
-    return (free, total) if total > 0 else None
+            if "unionfs" in str(path.path).lower() and path.total:
+                mounts.append(
+                    (service.name, float(path.free or 0), float(path.total or 0))
+                )
+    return sorted(mounts, key=lambda m: m[0].lower())
 
 
 async def collect_uploader_completed() -> Optional[int]:
