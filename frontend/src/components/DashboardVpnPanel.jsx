@@ -28,15 +28,15 @@ export default function DashboardVpnPanel({ containers, vpnInfoMap }) {
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-3 flex-1 min-h-0 lg:h-[420px] 2xl:h-[460px] mt-3.5">
-        <div className="lg:col-span-2 min-h-0 h-[260px] sm:h-[320px] lg:h-full">
+      <div className="grid grid-cols-1 lg:grid-cols-12 flex-1 min-h-0 lg:h-[360px] 2xl:h-[400px] mt-3.5">
+        <div className="lg:col-span-7 min-h-0 h-[260px] sm:h-[320px] lg:h-full">
           <DashboardVpnMap
             embedded
             containers={containers}
             vpnInfoMap={vpnInfoMap}
           />
         </div>
-        <div className="lg:col-span-1 min-h-0 lg:h-full border-t lg:border-t-0 lg:border-l border-theme">
+        <div className="lg:col-span-5 min-h-0 lg:h-full border-t lg:border-t-0 lg:border-l border-theme">
           <VpnCard embedded />
         </div>
       </div>

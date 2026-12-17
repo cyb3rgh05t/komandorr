@@ -138,7 +138,12 @@ export default function DashboardVpnMap({
   embedded = false,
 }) {
   const [activeMarker, setActiveMarker] = useState(null);
-  const [position, setPosition] = useState({ coordinates: [10, 20], zoom: 1 });
+  // The embedded map is wide and flat, so its view is centred further north (Europe is where the tunnels are).
+  const defaultCenter = embedded ? [10, 38] : [10, 20];
+  const [position, setPosition] = useState({
+    coordinates: defaultCenter,
+    zoom: 1,
+  });
 
   const handleZoomIn = useCallback(() => {
     setPosition((pos) => ({ ...pos, zoom: Math.min(pos.zoom * 1.5, 8) }));
@@ -149,8 +154,8 @@ export default function DashboardVpnMap({
   }, []);
 
   const handleReset = useCallback(() => {
-    setPosition({ coordinates: [10, 20], zoom: 1 });
-  }, []);
+    setPosition({ coordinates: embedded ? [10, 38] : [10, 20], zoom: 1 });
+  }, [embedded]);
 
   // Build vpnConnections from containers + vpnInfoMap
   const vpnConnections = useMemo(() => {
@@ -301,15 +306,20 @@ export default function DashboardVpnMap({
         </div>
 
         <div
-          className="bg-[#050505] flex-1 min-h-0"
+          className={`bg-[#050505] flex-1 min-h-0 ${embedded ? "relative" : ""}`}
           style={{ overflow: "hidden" }}
         >
           <ComposableMap
             projection="geoNaturalEarth1"
-            projectionConfig={{ scale: 140, center: [0, 0] }}
+            projectionConfig={{ scale: embedded ? 165 : 140, center: [0, 0] }}
             width={900}
             height={360}
-            style={{ width: "100%", height: "100%" }}
+            preserveAspectRatio={embedded ? "xMidYMid slice" : undefined}
+            style={
+              embedded
+                ? { position: "absolute", inset: 0, width: "100%", height: "100%" }
+                : { width: "100%", height: "100%" }
+            }
           >
             <defs>
               <radialGradient id="vpnMarkerGlow" cx="50%" cy="50%" r="50%">

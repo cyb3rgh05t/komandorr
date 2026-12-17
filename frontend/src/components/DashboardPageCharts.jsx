@@ -280,14 +280,17 @@ function StatTile({
   tooltip,
   subLabelText,
   subLabelTitle,
+  large = false,
   className = "",
 }) {
   const hasTooltip = !!tooltip;
   return (
     <div
-      className={`relative rounded-lg px-3 py-2 flex flex-col items-start border ${
-        className || "bg-theme-hover/40 border-theme"
-      } ${hasTooltip ? "group/tile cursor-help" : ""}`}
+      className={`relative rounded-lg px-3 py-2 flex flex-col justify-center border ${
+        large ? "items-center text-center" : "items-start"
+      } ${className || "bg-theme-hover/40 border-theme"} ${
+        hasTooltip ? "group/tile cursor-help" : ""
+      }`}
       style={
         className
           ? undefined
@@ -297,7 +300,9 @@ function StatTile({
       }
     >
       <span
-        className="adm-num text-lg font-semibold leading-none"
+        className={`adm-num font-semibold leading-none ${
+          large ? "text-3xl" : "text-lg"
+        }`}
         style={{ color: color || "var(--theme-text)" }}
       >
         {value}
@@ -326,12 +331,12 @@ function StatTile({
   );
 }
 
-function StatGrid({ tiles }) {
+function StatGrid({ tiles, className = "grid-cols-2", large = false }) {
   if (!tiles || tiles.length === 0) return null;
   return (
-    <div className="grid grid-cols-2 gap-1.5 w-full">
+    <div className={`grid gap-1.5 w-full ${className}`}>
       {tiles.map((tile) => (
-        <StatTile key={tile.label} {...tile} />
+        <StatTile key={tile.label} large={large} {...tile} />
       ))}
     </div>
   );
@@ -1059,6 +1064,8 @@ export function VpnCard({
     />
   );
 
+  const ringSize = embedded ? 92 : 76;
+
   const content = (
     <>
       <div className="flex items-center justify-around w-full px-2 sm:px-4 flex-wrap gap-4 sm:gap-6 xl:gap-8">
@@ -1066,8 +1073,8 @@ export function VpnCard({
           <MiniRing
             percent={total > 0 ? (running / total) * 100 : 0}
             color="#22c55e"
-            size={76}
-            thickness={10}
+            size={ringSize}
+            thickness={embedded ? 11 : 10}
             centerLabel={running}
           />
           <span className="text-[9px] uppercase tracking-wide text-theme-text-muted">
@@ -1078,8 +1085,8 @@ export function VpnCard({
           <MiniRing
             percent={total > 0 ? (connected / total) * 100 : 0}
             color="#22d3ee"
-            size={76}
-            thickness={10}
+            size={ringSize}
+            thickness={embedded ? 11 : 10}
             centerLabel={connected}
           />
           <span className="text-[9px] uppercase tracking-wide text-theme-text-muted">
@@ -1090,8 +1097,8 @@ export function VpnCard({
           <MiniRing
             percent={total > 0 ? (stopped / total) * 100 : 0}
             color="#ef4444"
-            size={76}
-            thickness={10}
+            size={ringSize}
+            thickness={embedded ? 11 : 10}
             centerLabel={stopped}
           />
           <span className="text-[9px] uppercase tracking-wide text-theme-text-muted">
@@ -1101,6 +1108,8 @@ export function VpnCard({
       </div>
 
       <StatGrid
+        className={embedded ? "grid-cols-2 xl:grid-cols-3 flex-1 auto-rows-fr gap-2" : "grid-cols-2"}
+        large={embedded}
         tiles={[
           {
             label: t("dashboard.charts.total", "Total"),
@@ -1200,10 +1209,10 @@ export function VpnCard({
 
   if (embedded) {
     return (
-      <div className="h-full flex flex-col gap-3 p-4 overflow-y-auto min-h-0">
+      <div className="h-full flex flex-col gap-4 p-5 min-h-0">
         {instanceTabs}
-        <div className="flex flex-col items-center gap-2.5">{content}</div>
-        <div className="adm-num mt-auto pt-2.5 border-t border-theme text-[11px] text-theme-text-muted text-center">
+        <div className="flex-1 min-h-0 flex flex-col gap-4">{content}</div>
+        <div className="adm-num pt-2.5 border-t border-theme text-[11px] text-theme-text-muted text-center shrink-0">
           {instancesLine}
         </div>
       </div>
@@ -1316,12 +1325,23 @@ function NfsCard() {
       if (mergerStatusMap[c.id]?.mounted) mUp += 1;
       else mDown += 1;
     });
+    const exportList = mgr?.nfs_exports || [];
+    const exportStatusMap = mgr?.nfs_export_statuses || {};
+    let eUp = 0;
+    let eDown = 0;
+    exportList.forEach((e) => {
+      if (exportStatusMap[e.id]?.is_active || e.is_active) eUp += 1;
+      else eDown += 1;
+    });
     return {
       id,
       name,
       up,
       down,
       total: up + down,
+      eUp,
+      eDown,
+      eTotal: eUp + eDown,
       mUp,
       mDown,
       mTotal: mUp + mDown,
@@ -1368,64 +1388,74 @@ function NfsCard() {
               }`}
             >
               <div className="flex items-end gap-3">
-                <div className="flex flex-col items-center gap-1">
-                  <MiniMulti
-                    segments={[
-                      { value: inst.up, color: "#22c55e" },
-                      { value: inst.down, color: "#ef4444" },
-                    ]}
-                    size={76}
-                    thickness={10}
-                    centerLabel={inst.total}
-                  />
-                  <span className="text-[9px] uppercase tracking-wide text-theme-text-muted">
-                    {t("dashboard.charts.mounts", "Mounts")}
-                  </span>
-                  <div className="flex items-center justify-center gap-1.5 text-[10px] font-medium">
-                    <span
-                      style={{ color: "#22c55e" }}
-                      title={t("dashboard.charts.up", "Up")}
+                {(() => {
+                  // A server (exports, no mounts) shows its exports instead of an empty mounts donut.
+                  const isServer = inst.eTotal > 0 && inst.total === 0;
+                  const donuts = [];
+                  if (!isServer) {
+                    donuts.push({
+                      key: "mounts",
+                      label: t("dashboard.charts.mounts", "Mounts"),
+                      up: inst.up,
+                      down: inst.down,
+                      total: inst.total,
+                      color: "#22c55e",
+                    });
+                  }
+                  if (inst.eTotal > 0) {
+                    donuts.push({
+                      key: "exports",
+                      label: t("dashboard.charts.exports", "Exports"),
+                      up: inst.eUp,
+                      down: inst.eDown,
+                      total: inst.eTotal,
+                      color: "#3b82f6",
+                    });
+                  }
+                  donuts.push({
+                    key: "mergerfs",
+                    label: t("dashboard.charts.mergerfs", "MergerFS"),
+                    up: inst.mUp,
+                    down: inst.mDown,
+                    total: inst.mTotal,
+                    color: "#a78bfa",
+                  });
+                  const size = donuts.length > 2 ? 64 : 76;
+                  return donuts.map((d) => (
+                    <div
+                      key={d.key}
+                      className="flex flex-col items-center gap-1"
                     >
-                      {inst.up}
-                    </span>
-                    <span className="text-theme-text-muted">·</span>
-                    <span
-                      style={{ color: "#ef4444" }}
-                      title={t("dashboard.charts.down", "Down")}
-                    >
-                      {inst.down}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex flex-col items-center gap-1">
-                  <MiniMulti
-                    segments={[
-                      { value: inst.mUp, color: "#a78bfa" },
-                      { value: inst.mDown, color: "#ef4444" },
-                    ]}
-                    size={76}
-                    thickness={10}
-                    centerLabel={inst.mTotal}
-                  />
-                  <span className="text-[9px] uppercase tracking-wide text-theme-text-muted">
-                    {t("dashboard.charts.mergerfs", "MergerFS")}
-                  </span>
-                  <div className="flex items-center justify-center gap-1.5 text-[10px] font-medium">
-                    <span
-                      style={{ color: "#a78bfa" }}
-                      title={t("dashboard.charts.up", "Up")}
-                    >
-                      {inst.mUp}
-                    </span>
-                    <span className="text-theme-text-muted">·</span>
-                    <span
-                      style={{ color: "#ef4444" }}
-                      title={t("dashboard.charts.down", "Down")}
-                    >
-                      {inst.mDown}
-                    </span>
-                  </div>
-                </div>
+                      <MiniMulti
+                        segments={[
+                          { value: d.up, color: d.color },
+                          { value: d.down, color: "#ef4444" },
+                        ]}
+                        size={size}
+                        thickness={donuts.length > 2 ? 9 : 10}
+                        centerLabel={d.total}
+                      />
+                      <span className="text-[9px] uppercase tracking-wide text-theme-text-muted">
+                        {d.label}
+                      </span>
+                      <div className="flex items-center justify-center gap-1.5 text-[10px] font-medium">
+                        <span
+                          style={{ color: d.color }}
+                          title={t("dashboard.charts.up", "Up")}
+                        >
+                          {d.up}
+                        </span>
+                        <span className="text-theme-text-muted">·</span>
+                        <span
+                          style={{ color: "#ef4444" }}
+                          title={t("dashboard.charts.down", "Down")}
+                        >
+                          {d.down}
+                        </span>
+                      </div>
+                    </div>
+                  ));
+                })()}
               </div>
               <span className="text-[10px] uppercase tracking-wide text-theme-text-muted truncate max-w-[220px] text-center">
                 {inst.name}
