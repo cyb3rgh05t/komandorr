@@ -1,5 +1,41 @@
 # CHANGELOG.md
 
+# [4.1.0](https://github.com/cyb3rgh05t/komandorr/compare/v4.0.0...v4.1.0) (2026-12-17)
+
+### ✨ New Features
+
+**Dashboard drag and drop**
+• Every dashboard block can be moved: Traffic Overview, VPN Connection Map, VPN Proxy and all page cards live in one grid
+• Admin-panel style dragging: grab the grip at the top or the card header, the block floats at the pointer, the others move aside and the page scrolls at the window edge (touch uses the grip only)
+• Order and hidden blocks are stored per browser; a reset icon appears in the header once the layout was changed
+• Settings of the previous dashboard (card order, hidden cards, visibility switches) are migrated automatically
+
+**New customize dialog**
+• Lists all 13 blocks with icon, drag handle and an eye toggle to show or hide them
+• Modules that are not configured are marked; counter of shown blocks and a reset button
+• Removed outdated entries (statistics card, "Page Charts" switch)
+
+**Daily Stats**
+• Errors are explained: which service, VPN, NFS or Posterizarr instance failed, why, how often and at which times
+• Sectioned post (Streams, Errors, Posterizarr, Traffic, UnionFS, Activity)
+• UnionFS shown per mount (free of total, % used)
+
+### 🎨 UI/UX Improvements
+
+**Telegram messages**
+• All notification posts use the same tree layout with bold values; values are HTML-escaped
+
+**Dashboard**
+• Wider content column (2600 px)
+• Traffic Overview fits up to 6 services by shrinking cards step by step; the paging chevrons appear when cards do not fit (cards per page follow the panel width)
+• VPN Proxy card uses the shared card and tile layout
+
+**Settings**
+• The "Unsaved changes" bar sits under the settings menu on desktop
+
+**Storage**
+• RAID and ZFS status are shown side by side so the ZFS row is no longer clipped
+
 # [4.0.0](https://github.com/cyb3rgh05t/komandorr/compare/v3.3.0...v4.0.0) (2026-12-14)
 
 ### ✨ New Features
