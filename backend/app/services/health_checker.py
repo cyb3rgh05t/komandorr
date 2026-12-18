@@ -610,14 +610,14 @@ class HealthChecker:
                 stats = {}
 
             targets_avail = stats.get("targets_available") or {}
-            try:
-                daily_stats.record_cumulative(
-                    "autoscan_processed",
-                    inst_name,
-                    int(stats.get("scans_processed")),
-                )
-            except (TypeError, ValueError):
-                pass
+            processed = stats.get("scans_processed")
+            if processed is not None:
+                try:
+                    daily_stats.record_cumulative(
+                        "autoscan_processed", inst_name, int(processed)
+                    )
+                except (TypeError, ValueError):
+                    pass
             unavailable = {name for name, ok in targets_avail.items() if ok is False}
             previous = self._autoscan_target_state.get(inst_name, set())
 

@@ -762,20 +762,33 @@ class NotificationService:
 
     # ── status tracking (unchanged) ──────────────────────────────
 
-    def should_notify(self, service_id: str, new_status: str) -> tuple[bool, str]:
+    def should_notify(
+        self,
+        service_id: str,
+        new_status: str,
+        previous_status: Optional[str] = None,
+    ) -> tuple[bool, str]:
         """Check if we should send a notification for this status change.
 
         Flap protection: transitions to ``problem``/``offline`` require
         :attr:`FAILURE_THRESHOLD` consecutive observations before a
         notification is dispatched. Recovery to ``online`` fires immediately.
+
+        ``previous_status`` is the last status stored before this process started (None for a service that was
+        never checked). It seeds the state on the first observation, so a restart during an outage does not
+        swallow the recovery message.
         """
         last_confirmed = self._last_status.get(service_id, "unknown")
 
-        # First observation: prime state, no notification
+        # First observation: seed the state from the stored status when there is one
         if last_confirmed == "unknown":
-            self._last_status[service_id] = new_status
-            self._pending_status.pop(service_id, None)
-            return False, last_confirmed
+            if previous_status in ("online", "offline", "problem"):
+                last_confirmed = previous_status
+                self._last_status[service_id] = previous_status
+            else:
+                self._last_status[service_id] = new_status
+                self._pending_status.pop(service_id, None)
+                return False, "unknown"
 
         # No change vs. last confirmed → reset pending, no notify
         if new_status == last_confirmed:

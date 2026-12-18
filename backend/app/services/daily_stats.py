@@ -22,16 +22,18 @@ _state: Optional[Dict[str, Any]] = None
 
 def _load() -> Dict[str, Any]:
     global _state
-    if _state is None:
+    state = _state
+    if state is None:
         try:
-            _state = json.loads(_STATE_FILE.read_text()) if _STATE_FILE.exists() else {}
+            state = json.loads(_STATE_FILE.read_text()) if _STATE_FILE.exists() else {}
         except Exception as e:
             logger.warning(f"Could not load daily stats: {e}")
-            _state = {}
-        _state.setdefault("days", {})
-        _state.setdefault("baselines", {})
-        _state.setdefault("details", {})
-    return _state
+            state = {}
+        state.setdefault("days", {})
+        state.setdefault("baselines", {})
+        state.setdefault("details", {})
+        _state = state
+    return state
 
 
 def _save() -> None:
@@ -154,7 +156,7 @@ def collect_vod_peak(date_str: str) -> int:
     session = db.get_session()
     try:
         row = session.query(DailyPeakDB).filter(DailyPeakDB.date == date_str).first()
-        return int(row.peak_concurrent) if row else 0
+        return int(row.peak_concurrent) if row else 0  # type: ignore
     except Exception as e:
         logger.debug(f"Daily stats: VOD peak failed: {e}")
         return 0

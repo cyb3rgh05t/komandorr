@@ -417,7 +417,9 @@ async def list_invites(
                 db_invite_to_pydantic(
                     inv,
                     include_users=True,
-                    plex_server=resolve_server_name(inv.plex_instance_id),
+                    plex_server=resolve_server_name(
+                        str(inv.plex_instance_id) if inv.plex_instance_id else None
+                    ),
                 )
                 for inv in invites
             ]

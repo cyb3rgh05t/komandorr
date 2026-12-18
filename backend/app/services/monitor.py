@@ -76,6 +76,8 @@ class ServiceMonitor:
         """Check a single service status"""
         # Store old status for notification
         old_status = service.status
+        # A service that was checked before this process started carries its last status from the database
+        stored_status = old_status if service.last_check else None
         new_status = old_status
         response_time = None
 
@@ -123,7 +125,7 @@ class ServiceMonitor:
 
         # Send notification if status changed
         should_notify, tracked_old_status = notification_service.should_notify(
-            service.id, new_status
+            service.id, new_status, stored_status
         )
         if should_notify:
             try:
