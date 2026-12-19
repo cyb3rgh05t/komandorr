@@ -1,5 +1,9 @@
 import httpx
 import asyncio
+import socket
+import ssl
+import time
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import List, Dict, TYPE_CHECKING
 from sqlalchemy import desc
@@ -23,6 +27,78 @@ from app.services.notifications import notification_service
 # Response/traffic/storage measurements are kept for a little over a day so the
 # daily report can cover a full 00:00-24:00 window.
 HISTORY_RETENTION_HOURS = 25
+
+# One check asks up to CHECK_ATTEMPTS times (short pauses in between) before a service counts as failing.
+CHECK_ATTEMPTS = 3
+RETRY_DELAYS = (1.0, 2.0)
+REQUEST_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
+RETRY_STATUS = {408, 425, 429, 500, 502, 503, 504}
+
+# When all services fail together, these are asked to tell a local network outage from real failures.
+MASS_FAILURE_MIN_SERVICES = 3
+CANARY_HOSTS = ("1.1.1.1", "8.8.8.8", "9.9.9.9")
+CANARY_TIMEOUT = 3.0
+
+
+@dataclass
+class ProbeResult:
+    status: str  # online | problem | offline
+    response_time: float | None  # ms, when the service answered
+    reason: str  # why it is not online ("" when it is)
+    attempts: int
+
+
+_REFUSED = {111, 61, 10061}  # Linux, macOS, Windows
+_UNREACHABLE = {101, 113, 51, 65, 10051, 10065}
+
+
+def _causes(exc: BaseException | None):
+    """The exception and everything it was raised from (httpx wraps the OS error)."""
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        yield exc
+        exc = exc.__cause__ or exc.__context__
+
+
+def _describe_error(exc: Exception) -> str:
+    """A short, readable reason for a failed request."""
+    if isinstance(exc, httpx.ConnectTimeout):
+        return "Connection timed out"
+    if isinstance(exc, httpx.TimeoutException):
+        return "No response (timeout)"
+    if isinstance(exc, (httpx.InvalidURL, httpx.UnsupportedProtocol)):
+        return "Invalid URL"
+
+    chain = list(_causes(exc))
+    if any(isinstance(e, socket.gaierror) for e in chain):
+        return "DNS lookup failed"
+    codes = {getattr(e, "errno", None) or getattr(e, "winerror", None) for e in chain}
+    if codes & _REFUSED:
+        return "Connection refused"
+    if codes & _UNREACHABLE:
+        return "Network unreachable"
+    if any(isinstance(e, ssl.SSLError) for e in chain):
+        return "TLS/SSL error"
+
+    # Fall back to the message (OS texts differ by language, the English ones cover the common cases)
+    text = " ".join(f"{type(e).__name__} {e}" for e in chain).lower()
+    if any(
+        key in text
+        for key in ("getaddrinfo", "name or service not known", "name resolution", "nodename")
+    ):
+        return "DNS lookup failed"
+    if "refused" in text:
+        return "Connection refused"
+    if any(key in text for key in ("ssl", "certificate", "tls")):
+        return "TLS/SSL error"
+    if "unreachable" in text:
+        return "Network unreachable"
+    if isinstance(exc, httpx.ConnectError):
+        return "Connection failed"
+    if isinstance(exc, httpx.RemoteProtocolError):
+        return "Connection closed unexpectedly"
+    return type(exc).__name__
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -72,85 +148,146 @@ class ServiceMonitor:
         """Get all monitored services"""
         return list(self.services.values())
 
+    async def _probe(self, url: str) -> ProbeResult:
+        """Ask the service, retrying short-lived failures before it counts as down.
+
+        A single dropped packet, a reset connection or a 502 during a restart must not turn the status red:
+        timeouts, connection errors and 5xx/429 answers are tried up to CHECK_ATTEMPTS times with a short pause.
+        """
+        status = "offline"
+        reason = ""
+        elapsed: float | None = None
+        attempt = 0
+        for attempt in range(1, CHECK_ATTEMPTS + 1):
+            retry = True
+            elapsed = None
+            started = time.monotonic()
+            try:
+                async with httpx.AsyncClient(
+                    timeout=REQUEST_TIMEOUT, follow_redirects=True
+                ) as client:
+                    response = await client.get(url)
+                elapsed = (time.monotonic() - started) * 1000
+                if response.status_code < 400:
+                    return ProbeResult("online", elapsed, "", attempt)
+                status = "problem"
+                reason = f"HTTP {response.status_code}"
+                retry = response.status_code in RETRY_STATUS
+            except httpx.TimeoutException as e:
+                status = "problem"
+                reason = _describe_error(e)
+            except (httpx.InvalidURL, httpx.UnsupportedProtocol) as e:
+                return ProbeResult("offline", None, _describe_error(e), attempt)
+            except Exception as e:
+                status = "offline"
+                reason = _describe_error(e)
+            if not retry or attempt == CHECK_ATTEMPTS:
+                break
+            await asyncio.sleep(RETRY_DELAYS[attempt - 1])
+
+        if attempt > 1:
+            reason += f" (after {attempt} attempts)"
+        return ProbeResult(status, elapsed, reason, attempt)
+
+    async def _probe_and_apply(self, service: Service) -> tuple[ProbeResult, str | None]:
+        """Probe the service and store the outcome; returns it with the status stored before this process saw it."""
+        # A service that was checked before this process started carries its last status from the database
+        stored_status = service.status if service.last_check else None
+
+        result = await self._probe(service.url)
+        service.status = result.status  # type: ignore[assignment]
+        service.last_check = datetime.now(timezone.utc)
+
+        if result.status == "online" and result.response_time is not None:
+            service.response_time = result.response_time
+            self._add_response_time(service, result.response_time)
+            logger.debug(
+                f"Service {service.name} is online ({result.response_time:.2f}ms)"
+            )
+        elif result.status == "problem":
+            if result.response_time is not None:  # answered with an HTTP error
+                service.response_time = result.response_time
+                self._add_response_time(service, result.response_time)
+            logger.warning(f"Service {service.name}: {result.reason}")
+        else:
+            service.response_time = None  # Clear response time for offline services
+            logger.warning(f"Service {service.name} is offline: {result.reason}")
+        return result, stored_status
+
+    async def _notify_change(
+        self, service: Service, result: ProbeResult, stored_status: str | None
+    ) -> None:
+        should_notify, tracked_old_status = notification_service.should_notify(
+            service.id, result.status, stored_status
+        )
+        if not should_notify:
+            return
+        try:
+            await notification_service.notify_service_status_change(
+                service_name=service.name,
+                service_url=service.url,
+                old_status=tracked_old_status,
+                new_status=result.status,
+                response_time=result.response_time,
+                reason=result.reason,
+                downtime=notification_service.pop_downtime(service.id),
+            )
+        except Exception as e:
+            logger.error(f"Failed to send notification for {service.name}: {e}")
+
     async def check_service(self, service: Service) -> None:
         """Check a single service status"""
-        # Store old status for notification
-        old_status = service.status
-        # A service that was checked before this process started carries its last status from the database
-        stored_status = old_status if service.last_check else None
-        new_status = old_status
-        response_time = None
+        result, stored_status = await self._probe_and_apply(service)
+        await self._notify_change(service, result, stored_status)
 
-        try:
-            start_time = datetime.now(timezone.utc)
+    async def _own_network_down(self) -> bool:
+        """True when the internet cannot be reached from here (so a mass failure says nothing about the services)."""
 
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                response = await client.get(service.url, follow_redirects=True)
-
-                end_time = datetime.now(timezone.utc)
-                response_time = (end_time - start_time).total_seconds() * 1000
-
-                if response.status_code < 400:
-                    new_status = "online"
-                    service.status = new_status
-                    service.response_time = response_time
-                    logger.debug(
-                        f"Service {service.name} is online ({response_time:.2f}ms)"
-                    )
-                else:
-                    new_status = "problem"
-                    service.status = new_status
-                    service.response_time = response_time
-                    logger.warning(
-                        f"Service {service.name} returned status {response.status_code}"
-                    )
-
-                service.last_check = datetime.now(timezone.utc)
-
-                # Add response time to history
-                self._add_response_time(service, response_time)
-
-        except httpx.TimeoutException:
-            new_status = "problem"
-            service.status = new_status
-            service.last_check = datetime.now(timezone.utc)
-            logger.warning(f"Service {service.name} timed out")
-
-        except Exception as e:
-            new_status = "offline"
-            service.status = new_status
-            service.response_time = None  # Clear response time for offline services
-            service.last_check = datetime.now(timezone.utc)
-            logger.error(f"Service {service.name} check failed: {str(e)}")
-
-        # Send notification if status changed
-        should_notify, tracked_old_status = notification_service.should_notify(
-            service.id, new_status, stored_status
-        )
-        if should_notify:
+        async def reachable(host: str) -> bool:
             try:
-                await notification_service.notify_service_status_change(
-                    service_name=service.name,
-                    service_url=service.url,
-                    old_status=tracked_old_status,
-                    new_status=new_status,
-                    response_time=response_time,
+                _, writer = await asyncio.wait_for(
+                    asyncio.open_connection(host, 443), CANARY_TIMEOUT
                 )
-            except Exception as e:
-                logger.error(f"Failed to send notification for {service.name}: {e}")
+                writer.close()
+                return True
+            except Exception:
+                return False
+
+        results = await asyncio.gather(*(reachable(h) for h in CANARY_HOSTS))
+        return not any(results)
 
     async def check_all_services(self) -> None:
         """Check all services"""
         if not self.services:
             return
 
-        tasks = [self.check_service(service) for service in self.services.values()]
-        await asyncio.gather(*tasks)
+        services = list(self.services.values())
+        outcomes = await asyncio.gather(*(self._probe_and_apply(s) for s in services))
+
+        # Every service failing at once points at this host's network, not at the services: when even the
+        # internet is unreachable, the failures are neither counted nor announced (the states stay visible).
+        suppress = False
+        if len(services) >= MASS_FAILURE_MIN_SERVICES and all(
+            result.status != "online" for result, _ in outcomes
+        ):
+            suppress = await self._own_network_down()
+            if suppress:
+                logger.warning(
+                    "All services failed and the internet is unreachable: "
+                    "assuming a local network problem, no alerts"
+                )
+
+        await asyncio.gather(
+            *(
+                self._notify_change(service, result, stored)
+                for service, (result, stored) in zip(services, outcomes)
+                if not (suppress and result.status != "online")
+            )
+        )
 
         # Save after all services are checked
         self._save_all_services()
-        logger.debug(f"Checked {len(tasks)} services")
-
+        logger.debug(f"Checked {len(services)} services")
     async def start_monitoring(self, interval: int = 60) -> None:
         """Start monitoring all services at specified interval (seconds)"""
         self._running = True

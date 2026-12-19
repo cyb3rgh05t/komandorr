@@ -5,6 +5,7 @@ Supports multiple chat targets with optional topic IDs and granular per-event ro
 
 import html
 import httpx
+import time
 from datetime import datetime, timezone
 from typing import Optional, Dict, List
 from pathlib import Path
@@ -66,16 +67,31 @@ class _Html(str):
     """Message value that already is Telegram HTML and must not be escaped again."""
 
 
+def _format_duration(seconds: float) -> str:
+    """45s, 4m 12s, 1h 5m."""
+    seconds = int(seconds)
+    if seconds < 60:
+        return f"{seconds}s"
+    minutes, secs = divmod(seconds, 60)
+    if minutes < 60:
+        return f"{minutes}m {secs}s" if secs else f"{minutes}m"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}h {minutes}m" if minutes else f"{hours}h"
+
+
 class NotificationService:
     """Service for sending notifications via Telegram with multi-target + topic support"""
 
-    # Require N consecutive bad observations before firing a problem/offline
-    # notification. Prevents flap-spam from transient network blips.
-    FAILURE_THRESHOLD = 2
+    # Default number of consecutive failing checks (10 s apart, each already retried) before a service alert.
+    # Prevents flap-spam from transient network blips; the settings can change it.
+    FAILURE_THRESHOLD = 3
 
     def __init__(self):
         self._last_status: Dict[str, str] = {}
         self._pending_status: Dict[str, dict] = {}  # flap protection per service
+        self._bad_since: Dict[str, float] = {}  # when a confirmed outage began
+        self._downtime: Dict[str, float] = {}  # length of the outage that just ended
+        self._threshold_cache: Optional[tuple[float, int]] = None
         self._error_cooldowns: Dict[str, datetime] = {}  # dedup for error notifications
         self._config_path = Path(__file__).parent.parent.parent / "data" / "config.json"
         self._error_cooldown_seconds = (
@@ -373,31 +389,32 @@ class NotificationService:
         old_status: str,
         new_status: str,
         response_time: Optional[float] = None,
+        reason: str = "",
+        downtime: Optional[float] = None,
     ) -> bool:
         """Send notification when a service status changes."""
         is_recovery = new_status == "online" and old_status in ("offline", "problem")
         is_problem = new_status == "problem" and old_status == "online"
         is_offline = new_status == "offline" and old_status in ("online", "problem")
 
+        extra: list[tuple[str, str, str]] = []
         if is_recovery:
             event_type = "service_recovery"
             emoji = "✅"
             status_text = "RECOVERED"
             details = f"Response time: {response_time:.0f}ms" if response_time else ""
+            if downtime:
+                extra.append(("⏱", "Downtime", _format_duration(downtime)))
         elif is_offline:
             event_type = "service_offline"
             emoji = "🔴"
             status_text = "OFFLINE"
-            details = "Service is not responding"
+            details = reason or "Service is not responding"
         elif is_problem:
             event_type = "service_problem"
             emoji = "⚠️"
             status_text = "PROBLEM"
-            details = (
-                f"Slow response: {response_time:.0f}ms"
-                if response_time
-                else "Service has issues"
-            )
+            details = reason or "Service has issues"
         else:
             return False
 
@@ -407,7 +424,7 @@ class NotificationService:
             daily_stats.record_error(
                 "service_errors",
                 service_name,
-                "offline" if is_offline else f"problem ({details})",
+                f"{'offline' if is_offline else 'problem'}: {details}",
             )
 
         message = self._format_message(
@@ -418,6 +435,7 @@ class NotificationService:
                 ("🔗", "URL", service_url),
                 ("📊", "Status", f"{old_status} → {new_status}"),
                 ("ℹ️", "Details", details),
+                *extra,
             ],
         )
         return await self._dispatch(event_type, message)
@@ -760,7 +778,28 @@ class NotificationService:
         lines += ["", f"🕐 <i>{self._get_timestamp()}</i>"]
         return await self._dispatch("daily_stats", "\n".join(lines))
 
-    # ── status tracking (unchanged) ──────────────────────────────
+    # ── status tracking ──────────────────────────────────────────
+
+    def _failure_threshold(self) -> int:
+        """Consecutive failing checks (10 s apart) before a service alert; configurable in the settings."""
+        now = time.monotonic()
+        cached = self._threshold_cache
+        if cached and now - cached[0] < 5:
+            return cached[1]
+        value = self.FAILURE_THRESHOLD
+        try:
+            value = int(
+                self._load_config().get("service_failure_threshold", value)
+            )
+        except (TypeError, ValueError):
+            pass
+        value = min(30, max(1, value))
+        self._threshold_cache = (now, value)
+        return value
+
+    def pop_downtime(self, service_id: str) -> Optional[float]:
+        """Seconds the service was down before its last recovery (once)."""
+        return self._downtime.pop(service_id, None)
 
     def should_notify(
         self,
@@ -771,8 +810,9 @@ class NotificationService:
         """Check if we should send a notification for this status change.
 
         Flap protection: transitions to ``problem``/``offline`` require
-        :attr:`FAILURE_THRESHOLD` consecutive observations before a
-        notification is dispatched. Recovery to ``online`` fires immediately.
+        the configured number of consecutive failing observations (any mix of
+        ``problem`` and ``offline``) before a notification is dispatched.
+        Recovery to ``online`` fires immediately.
 
         ``previous_status`` is the last status stored before this process started (None for a service that was
         never checked). It seeds the state on the first observation, so a restart during an outage does not
@@ -798,23 +838,28 @@ class NotificationService:
         # Recovery (back to online) → notify immediately
         if new_status == "online":
             self._last_status[service_id] = new_status
-            self._pending_status.pop(service_id, None)
+            pending = self._pending_status.pop(service_id, None)
+            since = self._bad_since.pop(service_id, None)
+            if since is None and pending:
+                since = pending.get("since")
+            if since is not None and last_confirmed != "online":
+                self._downtime[service_id] = max(0.0, time.time() - since)
             return True, last_confirmed
 
-        # Going bad → require N consecutive matching observations
-        pending = self._pending_status.get(service_id) or {
-            "status": None,
-            "count": 0,
-        }
-        if pending["status"] == new_status:
+        # Going bad → require N consecutive failing observations
+        threshold = self._failure_threshold()
+        pending = self._pending_status.get(service_id)
+        if pending:
             pending["count"] += 1
+            pending["status"] = new_status
         else:
-            pending = {"status": new_status, "count": 1}
+            pending = {"status": new_status, "count": 1, "since": time.time()}
         self._pending_status[service_id] = pending
 
-        if pending["count"] >= self.FAILURE_THRESHOLD:
+        if pending["count"] >= threshold:
             self._last_status[service_id] = new_status
             self._pending_status.pop(service_id, None)
+            self._bad_since.setdefault(service_id, pending["since"])
             # Only signal as a significant transition when applicable
             significant = (
                 last_confirmed == "online" and new_status in ("offline", "problem")
@@ -823,7 +868,7 @@ class NotificationService:
 
         logger.debug(
             f"Flap protection: {service_id} {last_confirmed}\u2192{new_status} "
-            f"({pending['count']}/{self.FAILURE_THRESHOLD})"
+            f"({pending['count']}/{threshold})"
         )
         return False, last_confirmed
 
@@ -832,9 +877,13 @@ class NotificationService:
         if service_id:
             self._last_status.pop(service_id, None)
             self._pending_status.pop(service_id, None)
+            self._bad_since.pop(service_id, None)
+            self._downtime.pop(service_id, None)
         else:
             self._last_status.clear()
             self._pending_status.clear()
+            self._bad_since.clear()
+            self._downtime.clear()
 
 
 # Singleton instance

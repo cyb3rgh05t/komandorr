@@ -2,6 +2,21 @@
 
 # [Unreleased]
 
+### ✨ New Features
+
+**Daily Stats page**
+• New "Daily Stats" entry under Dashboard: today's numbers live (streams, errors, traffic, uploads, autoscans, imports, UnionFS, server states), pick any of the last 14 days, bar chart of the peaks and a table of the days
+• Errors are explained: which service, VPN, NFS or Posterizarr instance failed, why, how often and at which times
+• "Send to Telegram" button sends today's report right away; the page shows when the scheduled report goes out
+• Finished days are stored (30 days) so they can be looked at later; the Telegram report and the page use the same numbers
+
+**More robust service alerts**
+• A check retries timeouts, connection errors and 5xx/429 answers up to 3 times before a service counts as failing
+• Alert threshold is configurable (Settings → Notifications → "Service alert after"), default 3 failed checks in a row (about 30 s); problem and offline checks count together
+• Alerts and Daily Stats name the reason (DNS lookup failed, connection refused, TLS/SSL error, HTTP 503, timeout …); the recovery message shows the downtime
+• When every service fails at once and the internet is unreachable from the server, it is treated as a local network problem and no alerts are sent
+• The recovery message also arrives when the backend restarted during an outage
+
 ### 🎨 UI/UX Improvements
 
 **Traffic Overview**

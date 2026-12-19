@@ -24,6 +24,7 @@ import VpnProxy from "./pages/VpnProxy";
 import Posterizarr from "./pages/Posterizarr";
 import NfsMount from "./pages/NfsMount";
 import Autoscan from "./pages/Autoscan";
+import DailyStats from "./pages/DailyStats";
 import LoadingScreen from "./components/LoadingScreen";
 import LoginScreen from "./components/LoginScreen";
 import "./i18n";
@@ -184,6 +185,7 @@ function App() {
                 <Layout>
                   <Routes>
                     <Route path="/" element={<Dashboard />} />
+                    <Route path="/daily-stats" element={<DailyStats />} />
                     <Route path="/services" element={<Services />} />
                     <Route path="/monitor" element={<Monitor />} />
                     <Route path="/traffic" element={<Monitor />} />

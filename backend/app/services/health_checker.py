@@ -874,6 +874,30 @@ class HealthChecker:
         except ValueError:
             return 23, 59
 
+    async def build_daily_report(self, now, advance_traffic: bool = False) -> dict:
+        """The report of the local day of *now*.
+
+        ``advance_traffic`` moves the traffic baseline forward (only the real daily report does that);
+        a preview from the UI just reads it.
+        """
+        traffic = self._traffic_since_last_report(
+            daily_stats.collect_traffic_totals(), advance=advance_traffic
+        )
+        return await daily_stats.build_report(now, traffic)
+
+    def last_daily_report_day(self) -> str | None:
+        return self._issue_last_notify_day.get("daily_report:last")
+
+    def daily_report_time_label(self) -> str:
+        hour, minute = self._daily_report_time()
+        return f"{hour:02d}:{minute:02d}"
+
+    async def send_daily_report(self, report: dict) -> bool:
+        sections = daily_stats.report_to_sections(report)
+        day = report["date"]
+        label = f"{day[8:10]}.{day[5:7]}.{day[0:4]}"
+        return await notification_service.notify_daily_stats(label, sections)
+
     async def _check_daily_report(self):
         """Send the dashboard's numbers for today (00:00 to the report time) once per day.
 
@@ -882,7 +906,7 @@ class HealthChecker:
         down at that minute the report goes out at the next check of the same day.
         """
         from datetime import datetime
-        from app.services.monitor import monitor
+
         tz = notification_service._get_tz()
         now = datetime.now(tz)
         hour, minute = self._daily_report_time()
@@ -897,116 +921,23 @@ class HealthChecker:
         self._issue_last_notify_day[gate_key] = date_key
         self._save_state()
 
-        if not notification_service._get_targets_for_event("daily_stats"):
-            self._snapshot_traffic(daily_stats.collect_traffic_totals())
-            return
-
-        from app.config import settings
-        from app.services import vod_panel
-
-        counters = daily_stats.get_counters(date_key)
-        sections: list[tuple[str, str, list[tuple]]] = []
-
-        def count(key: str) -> str:
-            value = counters.get(key, 0)
-            return f"{value} ✅" if value == 0 else f"{value} ⚠️"
-
-        def details(key: str) -> list[str]:
-            return daily_stats.summarize_errors(
-                daily_stats.get_error_details(date_key, key)
-            )
-
-        if vod_panel.is_configured(*vod_panel.get_vodpanel_config()):
-            sections.append(
-                (
-                    "📺",
-                    "Streams",
-                    [
-                        ("Live TV peak", str(counters.get("live_peak", 0))),
-                        ("VOD peak", str(daily_stats.collect_vod_peak(date_key))),
-                    ],
-                )
-            )
-
-        errors: list[tuple] = []
-        if monitor.get_all_services():
-            errors.append(("Services", count("service_errors"), details("service_errors")))
-        if getattr(settings, "VPN_PROXY_INSTANCES", None) or getattr(
-            settings, "VPN_PROXY_URL", ""
-        ):
-            errors.append(("VPN", count("vpn_errors"), details("vpn_errors")))
-        if getattr(settings, "NFS_MOUNT_INSTANCES", None):
-            errors.append(("NFS", count("nfs_errors"), details("nfs_errors")))
-        sections.append(("🚨", "Errors", errors))
-
-        if getattr(settings, "POSTERIZARR_INSTANCES", None):
-            sections.append(
-                (
-                    "🖼",
-                    "Posterizarr",
-                    [
-                        ("Created", str(counters.get("posterizarr_created", 0))),
-                        (
-                            "Errors",
-                            count("posterizarr_errors"),
-                            details("posterizarr_errors"),
-                        ),
-                    ],
-                )
-            )
-
-        traffic = self._traffic_since_last_report(daily_stats.collect_traffic_totals())
-        if traffic:
-            up, down = traffic
-            sections.append(
-                (
-                    "📡",
-                    "Traffic",
-                    [
-                        ("Upload", f"↑ {daily_stats.format_size_gb(up)}"),
-                        ("Download", f"↓ {daily_stats.format_size_gb(down)}"),
-                    ],
-                )
-            )
-
-        unionfs = []
-        for name, free, total in daily_stats.collect_unionfs():
-            used_percent = (total - free) / total * 100
-            unionfs.append(
-                (
-                    name,
-                    f"{daily_stats.format_size_gb(free)} free of "
-                    f"{daily_stats.format_size_gb(total)} ({used_percent:.1f}% used)",
-                )
-            )
-        sections.append(("💿", "UnionFS", unionfs))
-
-        activity: list[tuple[str, str]] = []
-        uploaded = await daily_stats.collect_uploader_completed()
-        if uploaded is not None:
-            activity.append(("Uploads", str(uploaded)))
-        if getattr(settings, "AUTOSCAN_INSTANCES", None):
-            activity.append(("Autoscans", str(counters.get("autoscan_processed", 0))))
-        downloads = await daily_stats.collect_downloads(now)
-        if downloads is not None:
-            movies, episodes = downloads
-            activity.append(("Movies imported", str(movies)))
-            activity.append(("Episodes imported", str(episodes)))
-        sections.append(("⚙️", "Activity", activity))
-
         try:
-            await notification_service.notify_daily_stats(
-                now.strftime("%d.%m.%Y"), sections
-            )
+            report = await self.build_daily_report(now, advance_traffic=True)
+            # The UI shows finished days from these reports, also without a Telegram target.
+            daily_stats.save_snapshot(date_key, report)
+            if notification_service._get_targets_for_event("daily_stats"):
+                await self.send_daily_report(report)
         except Exception as e:
-            logger.debug(f"Health checker: daily stats notification failed: {e}")
+            logger.warning(f"Health checker: daily report failed: {e}")
 
     def _snapshot_traffic(self, totals: dict) -> None:
         for service_id, (up, down) in totals.items():
             self._issue_last_notify_day[f"daily_traffic:{service_id}"] = f"{up}|{down}"
         self._save_state()
 
-    def _traffic_since_last_report(self, totals: dict) -> tuple[float, float] | None:
+    def _traffic_since_last_report(
+        self, totals: dict, advance: bool = True
+    ) -> tuple[float, float] | None:
         """Summed upload/download deltas of the cumulative counters since the previous report."""
         up_sum = down_sum = 0.0
         seen = False
@@ -1022,8 +953,8 @@ class HealthChecker:
                     up_sum += up - prev_up
                     down_sum += down - prev_down
                     seen = True
-        self._snapshot_traffic(totals)
+        if advance:
+            self._snapshot_traffic(totals)
         return (up_sum, down_sum) if seen else None
-
 
 health_checker = HealthChecker()

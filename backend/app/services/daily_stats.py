@@ -1,5 +1,6 @@
-"""Daily stats: per-day counters plus collectors for the numbers in the daily Telegram digest."""
+"""Daily stats: per-day counters, collectors and the report shown in Telegram and in the UI."""
 
+import asyncio
 import json
 import threading
 from datetime import datetime, timedelta, timezone
@@ -12,7 +13,8 @@ from app.utils.localtime import get_tz, local_date_str
 from app.utils.logger import logger
 
 _STATE_FILE = Path(__file__).parent.parent.parent / "data" / "daily_stats.json"
-_KEEP_DAYS = 14
+_KEEP_DAYS = 30
+_COLLECTOR_TIMEOUT = 20  # seconds a slow module may delay the report
 _lock = threading.Lock()
 _state: Optional[Dict[str, Any]] = None
 
@@ -32,6 +34,7 @@ def _load() -> Dict[str, Any]:
         state.setdefault("days", {})
         state.setdefault("baselines", {})
         state.setdefault("details", {})
+        state.setdefault("snapshots", {})
         _state = state
     return state
 
@@ -39,8 +42,8 @@ def _load() -> Dict[str, Any]:
 def _save() -> None:
     state = _load()
     cutoff = local_date_str(_KEEP_DAYS)
-    state["days"] = {d: v for d, v in state["days"].items() if d >= cutoff}
-    state["details"] = {d: v for d, v in state["details"].items() if d >= cutoff}
+    for key in ("days", "details", "snapshots"):
+        state[key] = {d: v for d, v in state[key].items() if d >= cutoff}
     try:
         _STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
         _STATE_FILE.write_text(json.dumps(state))
@@ -81,25 +84,42 @@ def get_error_details(date_str: str, key: str) -> list[Dict[str, str]]:
         return list(_load()["details"].get(date_str, {}).get(key, []))
 
 
-def summarize_errors(
-    entries: list[Dict[str, str]], max_names: int = 5, max_times: int = 3
-) -> list[str]:
-    """One line per failing name: what happened, how often and at which times."""
+def group_errors(entries: list[Dict[str, str]]) -> list[Dict[str, Any]]:
+    """One item per failing name and reason: how often and at which times."""
     grouped: Dict[tuple[str, str], list[str]] = {}
     for entry in entries:
         grouped.setdefault((entry["name"], entry.get("info", "")), []).append(
             entry["t"]
         )
+    return [
+        {"name": name, "info": info, "count": len(times), "times": times}
+        for (name, info), times in grouped.items()
+    ]
+
+
+def summarize_groups(
+    groups: list[Dict[str, Any]], max_names: int = 5, max_times: int = 3
+) -> list[str]:
+    """One text line per failing name: what happened, how often and at which times."""
     lines = []
-    for (name, info), times in list(grouped.items())[:max_names]:
+    for item in groups[:max_names]:
+        times = item["times"]
         shown = ", ".join(times[:max_times])
         if len(times) > max_times:
             shown += ", …"
-        label = f"{name}: {info}" if info else name
-        lines.append(f"{label} ×{len(times)} ({shown})" if len(times) > 1 else f"{label} ({shown})")
-    if len(grouped) > max_names:
-        lines.append(f"+{len(grouped) - max_names} more")
+        label = f"{item['name']}: {item['info']}" if item["info"] else item["name"]
+        lines.append(
+            f"{label} ×{len(times)} ({shown})" if len(times) > 1 else f"{label} ({shown})"
+        )
+    if len(groups) > max_names:
+        lines.append(f"+{len(groups) - max_names} more")
     return lines
+
+
+def summarize_errors(
+    entries: list[Dict[str, str]], max_names: int = 5, max_times: int = 3
+) -> list[str]:
+    return summarize_groups(group_errors(entries), max_names, max_times)
 
 
 def record_max(key: str, value: int) -> None:
@@ -274,3 +294,286 @@ def format_size_gb(gb: float) -> str:
     if gb >= 1:
         return f"{gb:.2f} GB"
     return f"{gb * 1024:.0f} MB"
+
+
+# ── report ────────────────────────────────────────────────────────
+
+ERROR_KEYS = {
+    "services": "service_errors",
+    "vpn": "vpn_errors",
+    "nfs": "nfs_errors",
+    "posterizarr": "posterizarr_errors",
+}
+
+
+def configured_modules() -> Dict[str, bool]:
+    """Which modules exist on this installation; unconfigured ones are left out of the report."""
+    from app.config import settings
+    from app.services import vod_panel
+    from app.services.monitor import monitor
+
+    return {
+        "streams": vod_panel.is_configured(*vod_panel.get_vodpanel_config()),
+        "services": bool(monitor.get_all_services()),
+        "vpn": bool(
+            getattr(settings, "VPN_PROXY_INSTANCES", None)
+            or getattr(settings, "VPN_PROXY_URL", "")
+        ),
+        "nfs": bool(getattr(settings, "NFS_MOUNT_INSTANCES", None)),
+        "posterizarr": bool(getattr(settings, "POSTERIZARR_INSTANCES", None)),
+        "autoscan": bool(getattr(settings, "AUTOSCAN_INSTANCES", None)),
+        "uploader": bool(getattr(settings, "UPLOADER_BASE_URL", "")),
+    }
+
+
+def collect_services(day: datetime) -> Dict[str, Any]:
+    """Current service states and the average response time of the local day."""
+    from app.database import db, ResponseHistoryDB
+    from app.services.monitor import monitor
+
+    services = [s for s in monitor.get_all_services() if getattr(s, "enabled", True)]
+    counts: Dict[str, int] = {}
+    for s in services:
+        counts[str(s.status)] = counts.get(str(s.status), 0) + 1
+
+    avg_ms = None
+    start, end = day_bounds(day)
+    session = db.get_session()
+    try:
+        rows = (
+            session.query(ResponseHistoryDB.response_time)
+            .filter(
+                ResponseHistoryDB.timestamp >= start, ResponseHistoryDB.timestamp < end
+            )
+            .all()
+        )
+        values = [r[0] for r in rows if r[0] is not None and r[0] > 0]
+        if values:
+            avg_ms = round(sum(values) / len(values))
+    except Exception as e:
+        logger.debug(f"Daily stats: response history failed: {e}")
+    finally:
+        session.close()
+
+    return {
+        "total": len(services),
+        "online": counts.get("online", 0),
+        "problem": counts.get("problem", 0),
+        "offline": counts.get("offline", 0),
+        "not_online": [s.name for s in services if str(s.status) != "online"],
+        "avg_ms": avg_ms,
+    }
+
+
+async def _bounded(coro: Any) -> Any:
+    """Result of *coro*, or None when it fails or takes too long (a slow module must not block the report)."""
+    try:
+        return await asyncio.wait_for(coro, _COLLECTOR_TIMEOUT)
+    except Exception as e:
+        logger.debug(f"Daily stats: collector skipped: {type(e).__name__}")
+        return None
+
+
+async def build_report(
+    now: datetime, traffic: Optional[tuple[float, float]] = None
+) -> Dict[str, Any]:
+    """Everything the dashboard knows about the local day of *now*, as plain data.
+
+    *traffic* is the upload/download growth in GB since the previous report (the caller owns that baseline).
+    """
+    date = now.strftime("%Y-%m-%d")
+    counters = get_counters(date)
+    modules = configured_modules()
+
+    uploads, downloads = await asyncio.gather(
+        _bounded(collect_uploader_completed()), _bounded(collect_downloads(now))
+    )
+
+    def errors(module: str) -> Dict[str, Any]:
+        key = ERROR_KEYS[module]
+        return {
+            "count": int(counters.get(key, 0)),
+            "groups": group_errors(get_error_details(date, key)),
+        }
+
+    unionfs = []
+    for name, free, total in collect_unionfs():
+        unionfs.append(
+            {
+                "name": name,
+                "free_gb": round(free, 2),
+                "total_gb": round(total, 2),
+                "used_percent": round((total - free) / total * 100, 1),
+            }
+        )
+
+    return {
+        "date": date,
+        "generated_at": now.isoformat(),
+        "partial": False,
+        "modules": modules,
+        "streams": {
+            "live_peak": int(counters.get("live_peak", 0)),
+            "vod_peak": collect_vod_peak(date),
+        },
+        "errors": {module: errors(module) for module in ERROR_KEYS},
+        "posterizarr_created": int(counters.get("posterizarr_created", 0)),
+        "traffic": (
+            {"up_gb": round(traffic[0], 3), "down_gb": round(traffic[1], 3)}
+            if traffic
+            else None
+        ),
+        "unionfs": unionfs,
+        "uploads": uploads,
+        "autoscans": (
+            int(counters.get("autoscan_processed", 0)) if modules["autoscan"] else None
+        ),
+        "downloads": (
+            {"movies": downloads[0], "episodes": downloads[1]} if downloads else None
+        ),
+        "services": collect_services(now),
+    }
+
+
+def report_to_sections(report: Dict[str, Any]) -> list[tuple]:
+    """The Telegram digest: ``(emoji, title, rows)`` sections, rows being ``(label, value[, details])``."""
+    modules = report["modules"]
+    errors = report["errors"]
+
+    def count(module: str) -> str:
+        value = errors[module]["count"]
+        return f"{value} ✅" if value == 0 else f"{value} ⚠️"
+
+    def details(module: str) -> list[str]:
+        return summarize_groups(errors[module]["groups"])
+
+    sections: list[tuple] = []
+
+    if modules["streams"]:
+        sections.append(
+            (
+                "📺",
+                "Streams",
+                [
+                    ("Live TV peak", str(report["streams"]["live_peak"])),
+                    ("VOD peak", str(report["streams"]["vod_peak"])),
+                ],
+            )
+        )
+
+    rows: list[tuple] = []
+    for module, label in (("services", "Services"), ("vpn", "VPN"), ("nfs", "NFS")):
+        if modules[module]:
+            rows.append((label, count(module), details(module)))
+    sections.append(("🚨", "Errors", rows))
+
+    if modules["posterizarr"]:
+        sections.append(
+            (
+                "🖼",
+                "Posterizarr",
+                [
+                    ("Created", str(report["posterizarr_created"])),
+                    ("Errors", count("posterizarr"), details("posterizarr")),
+                ],
+            )
+        )
+
+    traffic = report["traffic"]
+    if traffic:
+        sections.append(
+            (
+                "📡",
+                "Traffic",
+                [
+                    ("Upload", f"↑ {format_size_gb(traffic['up_gb'])}"),
+                    ("Download", f"↓ {format_size_gb(traffic['down_gb'])}"),
+                ],
+            )
+        )
+
+    sections.append(
+        (
+            "💿",
+            "UnionFS",
+            [
+                (
+                    mount["name"],
+                    f"{format_size_gb(mount['free_gb'])} free of "
+                    f"{format_size_gb(mount['total_gb'])} ({mount['used_percent']:.1f}% used)",
+                )
+                for mount in report["unionfs"]
+            ],
+        )
+    )
+
+    activity: list[tuple[str, str]] = []
+    if report["uploads"] is not None:
+        activity.append(("Uploads", str(report["uploads"])))
+    if report["autoscans"] is not None:
+        activity.append(("Autoscans", str(report["autoscans"])))
+    if report["downloads"]:
+        activity.append(("Movies imported", str(report["downloads"]["movies"])))
+        activity.append(("Episodes imported", str(report["downloads"]["episodes"])))
+    sections.append(("⚙️", "Activity", activity))
+
+    return sections
+
+
+# ── history ───────────────────────────────────────────────────────
+
+
+def save_snapshot(date: str, report: Dict[str, Any]) -> None:
+    """Keep the finished report of a day so the UI can show it later."""
+    with _lock:
+        _load()["snapshots"][date] = report
+        _save()
+
+
+def _partial_report(date: str, state: Dict[str, Any]) -> Dict[str, Any]:
+    """What can be told about a day without a stored report: the counters and error details."""
+    counters = state["days"].get(date, {})
+    details = state["details"].get(date, {})
+
+    def errors(module: str) -> Dict[str, Any]:
+        key = ERROR_KEYS[module]
+        return {
+            "count": int(counters.get(key, 0)),
+            "groups": group_errors(details.get(key, [])),
+        }
+
+    return {
+        "date": date,
+        "partial": True,
+        "modules": {},
+        "streams": {
+            "live_peak": int(counters.get("live_peak", 0)),
+            "vod_peak": collect_vod_peak(date),
+        },
+        "errors": {module: errors(module) for module in ERROR_KEYS},
+        "posterizarr_created": int(counters.get("posterizarr_created", 0)),
+        "traffic": None,
+        "unionfs": [],
+        "uploads": None,
+        "autoscans": (
+            int(counters["autoscan_processed"])
+            if "autoscan_processed" in counters
+            else None
+        ),
+        "downloads": None,
+        "services": None,
+    }
+
+
+def get_history(today: str, days: int) -> list[Dict[str, Any]]:
+    """Finished days (newest first): the stored report, or a partial one built from the counters."""
+    with _lock:
+        state = _load()
+        snapshots = dict(state["snapshots"])
+        dates = sorted(
+            (set(snapshots) | set(state["days"])) - {today}, reverse=True
+        )[:days]
+        partials = {
+            d: _partial_report(d, state) for d in dates if d not in snapshots
+        }
+    return [snapshots.get(d) or partials[d] for d in dates]

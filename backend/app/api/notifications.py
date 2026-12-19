@@ -40,6 +40,8 @@ class TelegramSettings(BaseModel):
     targets: List[TelegramTarget] = []
     events: Dict[str, EventConfig] = {}
     cooldown_minutes: int = 5
+    # Consecutive failing service checks (10 s apart, each retried) before a Service Offline/Problem alert
+    service_failure_threshold: int = 3
     daily_report_time: str = "23:59"
 
 
@@ -170,6 +172,7 @@ def _build_response(telegram_config: dict) -> TelegramSettingsResponse:
             targets=targets,
             events=events,
             cooldown_minutes=config.get("cooldown_minutes", 5),
+            service_failure_threshold=config.get("service_failure_threshold", 3),
             daily_report_time=config.get("daily_report_time", "23:59"),
         )
     )
@@ -241,6 +244,7 @@ async def update_telegram_settings(
         "targets": targets,
         "events": events,
         "cooldown_minutes": max(0, settings.cooldown_minutes),
+        "service_failure_threshold": min(30, max(1, settings.service_failure_threshold)),
         "daily_report_time": _normalize_time(settings.daily_report_time),
     }
 

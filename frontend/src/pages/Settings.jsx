@@ -193,6 +193,7 @@ export default function Settings() {
   const [telegramTesting, setTelegramTesting] = useState(false);
   const [telegramTestingTarget, setTelegramTestingTarget] = useState(null);
   const [telegramCooldown, setTelegramCooldown] = useState(5);
+  const [serviceFailureThreshold, setServiceFailureThreshold] = useState(3);
   const [telegramReportTime, setTelegramReportTime] = useState("23:59");
 
   // Unsaved changes state
@@ -506,6 +507,7 @@ export default function Settings() {
         setTelegramTargets(data.telegram.targets || []);
         setTelegramEvents(data.telegram.events || {});
         setTelegramCooldown(data.telegram.cooldown_minutes ?? 5);
+        setServiceFailureThreshold(data.telegram.service_failure_threshold ?? 3);
         setTelegramReportTime(data.telegram.daily_report_time || "23:59");
       }
       if (evtData.event_types) {
@@ -866,6 +868,7 @@ export default function Settings() {
           targets: telegramTargets,
           events: telegramEvents,
           cooldown_minutes: telegramCooldown,
+          service_failure_threshold: serviceFailureThreshold,
           daily_report_time: telegramReportTime || "23:59",
         });
         console.log("Telegram settings saved successfully");
@@ -4167,6 +4170,41 @@ export default function Settings() {
                       <span className="text-xs text-theme-muted">
                         {t("settings.cooldownHelp") ||
                           "Time between duplicate error notifications (0 = no cooldown)"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* ── Service alert delay ── */}
+                  <div>
+                    <label className="block text-sm font-medium text-theme-text mb-2">
+                      {t(
+                        "settings.serviceFailureThreshold",
+                        "Service alert after (failed checks)",
+                      )}
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="number"
+                        min="1"
+                        max="30"
+                        value={serviceFailureThreshold}
+                        onChange={(e) => {
+                          setServiceFailureThreshold(
+                            Math.min(
+                              30,
+                              Math.max(1, parseInt(e.target.value) || 1),
+                            ),
+                          );
+                          setPendingChanges(true);
+                        }}
+                        className="w-28 px-4 py-2 bg-theme-hover backdrop-blur-sm border border-theme hover:border-theme-primary rounded-lg text-theme-text focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
+                      />
+                      <span className="text-xs text-theme-muted">
+                        {t(
+                          "settings.serviceFailureThresholdHelp",
+                          "Services are checked every 10 s and each check retries up to 3 times. An offline/problem alert is sent after this many failed checks in a row (about {{seconds}} s).",
+                          { seconds: serviceFailureThreshold * 10 },
+                        )}
                       </span>
                     </div>
                   </div>

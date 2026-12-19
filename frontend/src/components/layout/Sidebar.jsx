@@ -7,6 +7,7 @@ import { uploaderApi } from "../../services/uploaderApi";
 import { fetchVodConnections } from "../../services/vodPanelService";
 import {
   LayoutDashboard,
+  CalendarDays,
   Settings,
   Info,
   Menu,
@@ -646,7 +647,24 @@ export default function Sidebar() {
   }).length;
 
   const menuItems = [
-    { path: "/", label: t("nav.dashboard"), icon: LayoutDashboard },
+    {
+      label: t("nav.dashboard"),
+      icon: LayoutDashboard,
+      isTab: true,
+      tabName: "dashboard",
+      items: [
+        {
+          path: "/",
+          label: t("nav.dashboardOverview", "Overview"),
+          icon: LayoutDashboard,
+        },
+        {
+          path: "/daily-stats",
+          label: t("nav.dailyStats", "Daily Stats"),
+          icon: CalendarDays,
+        },
+      ],
+    },
     {
       label: t("nav.services"),
       icon: Server,
